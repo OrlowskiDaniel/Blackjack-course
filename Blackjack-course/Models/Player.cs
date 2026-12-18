@@ -6,12 +6,17 @@ using System.Threading.Tasks;
 
 namespace Blackjack_course
 {
+    // how the last round ended for a player (shown as a badge on the table)
+    public enum RoundResult { None, Win, Push, Lose, Bust }
+
     public class Player
     {
         public List<Hand> Hands { get; private set; } = new List<Hand>();
         public int Chips { get; private set; }
         public bool AllowedPlay { get; set; }
         public int CurrentBet { get; private set; }
+        public RoundResult LastResult { get; set; } = RoundResult.None;
+        public int LastNet { get; private set; } // chips won (+) or lost (-) last round
 
         public Player(int chips)
         {
@@ -39,7 +44,9 @@ namespace Blackjack_course
         {
             // (int) is an explicit cast — converts float to int, drops the decimal
             // have to change it only if I want to add complex rules like double down, split, insurance, etc. for now it's just a simple win/lose/push multiplier
-            Chips += (int)(CurrentBet * multiplier);
+            int payout = (int)(CurrentBet * multiplier);
+            LastNet = payout - CurrentBet;
+            Chips += payout;
             CurrentBet = 0;
         }
 
@@ -47,6 +54,8 @@ namespace Blackjack_course
         {
             AllowedPlay = true;
             CurrentBet = 0;
+            LastResult = RoundResult.None;
+            LastNet = 0;
             foreach (Hand h in Hands) h.Reset();
         }
     }

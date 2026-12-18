@@ -28,8 +28,19 @@ namespace Blackjack_course
         public List<Player> Players => players;
         public int ActivePlayerIndex => activePlayerIndex;
         public bool IsSoloMode { get; private set; }
+        public int CardsLeft => shoe.CardsLeft;
 
         private int DefaultBet = 50;
+
+        // bet the user builds with the chip buttons in solo mode
+        public int SoloBet { get; private set; } = 50;
+
+        public void SetSoloBet(int amount)
+        {
+            if (State != GameState.Betting) return;
+            int max = players.Count > 0 ? players[0].Chips : 0;
+            SoloBet = Math.Max(0, Math.Min(amount, max));
+        }
 
         public Table(int shoeSize, int amountOfPlayers, bool isSoloMode = false)
         {
@@ -71,7 +82,7 @@ namespace Blackjack_course
             foreach (Player p in players)
             {
                 p.Reset();
-                p.PlaceBet(DefaultBet);
+                p.PlaceBet(IsSoloMode ? SoloBet : DefaultBet);
             }
             dealer.Reset();
             State = GameState.Dealing;
@@ -202,21 +213,25 @@ namespace Blackjack_course
                 if (h.IsBust)
                 {
                     p.ResolveBet(0);   // player bust = automatic loss
+                    p.LastResult = RoundResult.Bust;
                     log += $"Player bust ({playerTotal}), loses. Chips: {p.Chips}\n";
                 }
                 else if (dealerBust || playerTotal > dealerTotal)
                 {
                     p.ResolveBet(2);   // win: get back 2× (profit + original stake)
+                    p.LastResult = RoundResult.Win;
                     log += $"Player wins ({playerTotal} vs {dealerTotal}). Chips: {p.Chips}\n";
                 }
                 else if (playerTotal == dealerTotal)
                 {
                     p.ResolveBet(1);   // push: get exact bet back, no profit
+                    p.LastResult = RoundResult.Push;
                     log += $"Push ({playerTotal}). Chips: {p.Chips}\n";
                 }
                 else
                 {
                     p.ResolveBet(0);   // dealer wins: player loses their bet
+                    p.LastResult = RoundResult.Lose;
                     log += $"Player loses ({playerTotal} vs {dealerTotal}). Chips: {p.Chips}\n";
                 }
             }
