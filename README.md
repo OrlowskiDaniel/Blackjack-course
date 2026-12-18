@@ -34,7 +34,10 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Configurable player count in Dealer Training - 1 to 3 players at the table
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
 - How to Play reference - in-app image guide accessible from both the menu and the game screen
-- Card image display - real card images rendered per player and dealer
+- Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
+- Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
+- Chip betting in Solo Blackjack - click $1 / $5 / $25 / $100 / $500 chips to build your bet, bets show as chip stacks on the table
+- Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost
 - Test panel that lives in testing branch - a separate testing window for verifying core class logic (Deck, Shoe, Hand, Dealer, Player)
 
 
@@ -51,9 +54,15 @@ Blackjack-course/
 │   ├── Player.cs
 │   ├── Shoe.cs
 │   └── Table.cs
+├── UI/
+│   ├── PixelAssets.cs (asset loading, palette, drawing helpers)
+│   ├── PixelControls.cs (pixel buttons, panels, labels, steppers, chips, log)
+│   └── SeatView.cs (a seat: cards, hand value, bet chips, result badge)
 ├── Properties/ (application settings and embedded resources)
 ├── Resources/
 │   ├── cards/
+│   ├── chips/
+│   ├── ui/ (table background, logo, pixel font)
 │   ├── gamescreenbg.png
 │   └── how_to_play_blackjack.png
 ├── App.config

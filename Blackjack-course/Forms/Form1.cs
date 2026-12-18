@@ -11,114 +11,44 @@ namespace Blackjack_course
         private int shoeSize = 8;
         private int playerCount = 3;
         private bool isSoloMode;
-        private Panel modeSelectionPanel;
+
+        private readonly SeatView[] playerSeats;
+        private readonly ChipButton[] chipButtons;
 
         public Form1()
         {
             InitializeComponent();
-            nudPlayers.Minimum = 1;
-            nudPlayers.Maximum = 3;
-            nudPlayers.Value = 3;
-            nudShoeSize.Minimum = 1;
-            nudShoeSize.Maximum = 8;
-            nudShoeSize.Value = 8;
+            DoubleBuffered = true;
+            playerSeats = new[] { player1Seat, player2Seat, player3Seat };
+            chipButtons = new[] { chip1Btn, chip5Btn, chip25Btn, chip100Btn, chip500Btn };
+            ShowMenu();
+        }
+
+        // -- menu screens --------------------------------------
+
+        private void ShowMenu()
+        {
             gamePanel.Visible = false;
-            InitializeModeSelectionPanel();
-        }
-
-        private void InitializeModeSelectionPanel()
-        {
-            modeSelectionPanel = new Panel
-            {
-                Name = "modeSelectionPanel",
-                BackColor = Color.FromArgb(230, 235, 242, 248),
-                BorderStyle = BorderStyle.FixedSingle,
-                Size = new Size(420, 270),
-                Location = new Point((ClientSize.Width - 420) / 2, (ClientSize.Height - 270) / 2),
-                Visible = false
-            };
-
-            var title = new Label
-            {
-                AutoSize = true,
-                Font = new Font("Microsoft Sans Serif", 18F, FontStyle.Bold),
-                Location = new Point(72, 22),
-                Text = "Choose a game mode"
-            };
-            var dealerModeButton = new Button
-            {
-                BackColor = Color.DarkTurquoise,
-                Location = new Point(40, 78),
-                Size = new Size(338, 52),
-                Text = "Dealer Training Mode"
-            };
-            dealerModeButton.Click += (sender, e) => StartGame(false);
-
-            var soloModeButton = new Button
-            {
-                BackColor = Color.PaleGreen,
-                Location = new Point(40, 140),
-                Size = new Size(338, 52),
-                Text = "Solo Blackjack"
-            };
-            soloModeButton.Click += (sender, e) => StartGame(true);
-
-            var backButton = new Button
-            {
-                Location = new Point(40, 210),
-                Size = new Size(100, 36),
-                Text = "Back"
-            };
-            backButton.Click += (sender, e) =>
-            {
-                modeSelectionPanel.Visible = false;
-                menuPanel.Visible = true;
-                gameLabel.Visible = true;
-                menuPanel.BringToFront();
-            };
-
-            modeSelectionPanel.Controls.Add(title);
-            modeSelectionPanel.Controls.Add(dealerModeButton);
-            modeSelectionPanel.Controls.Add(soloModeButton);
-            modeSelectionPanel.Controls.Add(backButton);
-            Controls.Add(modeSelectionPanel);
-            modeSelectionPanel.BringToFront();
-        }
-
-        private void StartGame(bool soloMode)
-        {
-            isSoloMode = soloMode;
             modeSelectionPanel.Visible = false;
-            menuPanel.Visible = false;
-            gameLabel.Visible = false;
-            gamePanel.Visible = true;
-            player2panel.Visible = !isSoloMode;
-            player3panel.Visible = !isSoloMode;
-            nudPlayers.Visible = !isSoloMode;
-            label1.Visible = !isSoloMode;
-            player1label.Text = isSoloMode ? "You" : "Player 1";
-            dealerHitBtn.Text = isSoloMode ? "Hit" : "Dealer Hit";
-
-            StartNewGame();
+            logoView.Visible = true;
+            menuPanel.Visible = true;
+            menuPanel.BringToFront();
         }
-
-        // -- menu buttons --------------------------------------
 
         private void playBtn_Click(object sender, EventArgs e)
         {
             menuPanel.Visible = false;
-            gameLabel.Visible = false;
             modeSelectionPanel.Visible = true;
             modeSelectionPanel.BringToFront();
         }
 
+        private void dealerModeButton_Click(object sender, EventArgs e) => StartGame(false);
+        private void soloModeButton_Click(object sender, EventArgs e) => StartGame(true);
+        private void backButton_Click(object sender, EventArgs e) => ShowMenu();
+        private void menuBtn_Click(object sender, EventArgs e) => ShowMenu();
         private void quitbtn_Click(object sender, EventArgs e) => Close();
-
-
-        private void btnHowToPlay_Click(object sender, EventArgs e)
-        {
-            ShowHowToPlay();
-        }
+        private void btnHowToPlay_Click(object sender, EventArgs e) => ShowHowToPlay();
+        private void howToPlaybtn2_Click(object sender, EventArgs e) => ShowHowToPlay();
 
         private void ShowHowToPlay()
         {
@@ -128,81 +58,87 @@ namespace Blackjack_course
             }
         }
 
-        // -- game setup -----------------------------------
-
-        private void UpdateUI()
+        private void StartGame(bool soloMode)
         {
-            if (table == null) return;
+            isSoloMode = soloMode;
+            logoView.Visible = false;
+            menuPanel.Visible = false;
+            modeSelectionPanel.Visible = false;
+            gamePanel.Visible = true;
+            gamePanel.BringToFront();
 
-            // update game state
-            gameStateLabel.Text = $"Game Status: {table.State}";
-
-            // update dealer info
-            cardsValuesDealer.Text = $"Value: {table.Dealer.Hand.Total}";
-
-            // update player 1
-            if (table.Players.Count > 0)
-            {
-                var p1 = table.Players[0];
-                cardsValuesPlayer1.Text = $"Value: {p1.Hands[0].Total}";
-                betPlayer1.Text = $"Bet: ${p1.CurrentBet}";
-                chipsPlayer1.Text = $"Chips: ${p1.Chips}";
-            }
-
-            // update player 2
-            if (table.Players.Count > 1)
-            {
-                var p2 = table.Players[1];
-                cardsValuesPlayer2.Text = $"Value: {p2.Hands[0].Total}";
-                betPlayer2.Text = $"Bet: ${p2.CurrentBet}";
-                chipsPlayer2.Text = $"Chips: ${p2.Chips}";
-            }
-
-            // update player 3
-            if (table.Players.Count > 2)
-            {
-                var p3 = table.Players[2];
-                cardsValuesPlayer3.Text = $"Value: {p3.Hands[0].Total}";
-                betPlayer3.Text = $"Bet: ${p3.CurrentBet}";
-                chipsPlayer3.Text = $"Chips: ${p3.Chips}";
-            }
+            LayoutForMode();
+            StartNewGame();
         }
+
+        // solo mode: one centred seat + chip tray; training mode: up to 3 seats, wide log
+        private void LayoutForMode()
+        {
+            modeLabel.Text = isSoloMode ? "SOLO BLACKJACK" : "DEALER TRAINING";
+            player1Seat.Title = isSoloMode ? "YOU" : "PLAYER 1";
+            player1Seat.Left = isSoloMode ? 438 : 16;
+            playersStepper.Visible = !isSoloMode;
+            // close the gap left by the hidden players stepper
+            decksStepper.Top = isSoloMode ? 14 : 58;
+            NewGameBtn.Top = isSoloMode ? 62 : 106;
+            settingsPanel.Height = isSoloMode ? 124 : 168;
+            chipTray.Visible = isSoloMode;
+            dealerHitBtn.Text = isSoloMode ? "HIT" : "DEALER HIT";
+            standBtn.Text = isSoloMode ? "STAND" : "DEALER STAND";
+            controlLabel.Text = isSoloMode ? "YOUR MOVE" : "CONTROL PANEL";
+
+            if (isSoloMode)
+                logBox.Bounds = new Rectangle(960, 500, 304, 208);
+            else
+                logBox.Bounds = new Rectangle(548, 500, 716, 208);
+        }
+
+        // -- game setup -----------------------------------
 
         private void StartNewGame()
         {
-            // take values from UI controls 
-            shoeSize = (int)nudShoeSize.Value;
-            playerCount = (int)nudPlayers.Value;
-
-            // safety check: don t start a game with 0 players
-            if (playerCount < 1) playerCount = 1;
-            if (shoeSize < 1) shoeSize = 1;
+            // take values from the steppers
+            shoeSize = Math.Max(1, decksStepper.Value);
+            playerCount = Math.Max(1, playersStepper.Value);
 
             table = new Table(shoeSize, isSoloMode ? 1 : playerCount, isSoloMode);
 
+            for (int i = 0; i < playerSeats.Length; i++)
+                playerSeats[i].Visible = i < table.Players.Count;
+
+            ClearCardDisplay();
+            logBox.Clear();
             Log(isSoloMode
-                ? $"Solo game started with a {shoeSize}-deck shoe. Place your bet and deal."
-                : $"New game — {playerCount} players, {shoeSize}-deck shoe.");
-            UpdateButtons();
-            RefreshCardDisplay();
-            UpdateUI();
+                ? $"Solo game started with a {shoeSize}-deck shoe. Pick your chips and press Deal."
+                : $"New game - {playerCount} players, {shoeSize}-deck shoe. Press Deal.");
+            RefreshTable();
+        }
+
+        private void NewGameBtn_Click(object sender, EventArgs e)
+        {
+            StartNewGame();
+            Log("Game restarted.");
         }
 
         // -- game button handlers ---------------------------------
 
         private void dealBtn_Click(object sender, EventArgs e)
         {
-            // NextMove("deal") runs betting then moves to dealing
-            string msg = table.NextMove("deal");
-            Log(msg);
+            // betting and dealing happen with one press
+            if (table.State == GameState.Betting)
+            {
+                table.NextMove("deal");
+                Log(isSoloMode ? $"You bet ${table.Players[0].CurrentBet}." : "Bets placed.");
+            }
 
-            // players act automatically right after dealing
-            if (table.State == GameState.PlayerTurns)
+            if (table.State == GameState.Dealing)
+                Log(table.NextMove("deal"));
+
+            // in training mode players act automatically right after dealing
+            if (table.State == GameState.PlayerTurns && !isSoloMode)
                 Log(table.NextMove(""));
 
-            UpdateButtons();
-            RefreshCardDisplay();
-            UpdateUI();
+            RefreshTable();
         }
 
         private void dealerHitBtn_Click(object sender, EventArgs e)
@@ -213,9 +149,7 @@ namespace Blackjack_course
             if (table.State == GameState.Resolving)
                 Log(table.NextMove(""));
 
-            UpdateButtons();
-            RefreshCardDisplay();
-            UpdateUI();
+            RefreshTable();
         }
 
         private void standBtn_Click(object sender, EventArgs e)
@@ -225,162 +159,161 @@ namespace Blackjack_course
             if (table.State == GameState.Resolving)
                 Log(table.NextMove(""));
 
-            UpdateButtons();
-            RefreshCardDisplay();
-            UpdateUI();
+            RefreshTable();
         }
 
         private void newRoundBtn_Click(object sender, EventArgs e)
         {
             table.NewRound();
-            Log("--- New Round ---");
             ClearCardDisplay();
+            Log("--- New Round ---");
+
+            if (isSoloMode)
+            {
+                // keep the last bet if it is still affordable
+                table.SetSoloBet(table.SoloBet);
+                if (table.Players[0].Chips == 0)
+                    Log("You are out of chips! Press NEW GAME to start over.");
+            }
+            RefreshTable();
+        }
+
+        // -- chip tray (solo mode betting) --------------------------
+
+        private void chipBtn_Click(object sender, EventArgs e)
+        {
+            if (!(sender is ChipButton chip) || table == null) return;
+            table.SetSoloBet(table.SoloBet + chip.ChipValue);
+            RefreshTable();
+        }
+
+        private void clearBetBtn_Click(object sender, EventArgs e)
+        {
+            if (table == null) return;
+            table.SetSoloBet(0);
+            RefreshTable();
+        }
+
+        // -- steppers (applied on New Game, like before) -----------------
+
+        private void decksStepper_ValueChanged(object sender, EventArgs e)
+        {
+            if (table != null) Log($"Shoe size set to {decksStepper.Value}. Press NEW GAME to apply.");
+        }
+
+        private void playersStepper_ValueChanged(object sender, EventArgs e)
+        {
+            if (table != null) Log($"Players set to {playersStepper.Value}. Press NEW GAME to apply.");
+        }
+
+        // -- drawing the table -----------------------------------
+
+        private void RefreshTable()
+        {
+            if (table == null) return;
+            GameState state = table.State;
+
+            gameStateLabel.Text = "STATUS: " + StateText(state);
+            shoeLabel.Text = $"SHOE: {table.CardsLeft} CARDS";
+
+            // dealer hole card stays face down while the solo player is deciding
+            bool hideHoleCard = isSoloMode && state == GameState.PlayerTurns;
+            Hand dealerHand = table.Dealer.Hand;
+            dealerSeat.SetHand(dealerHand.Cards, hideHoleCard ? 1 : -1,
+                hideHoleCard && dealerHand.Cards.Count > 0 ? "?" : ValueText(dealerHand));
+            dealerSeat.Active = !isSoloMode && state == GameState.DealerTurn;
+
+            for (int i = 0; i < playerSeats.Length; i++)
+            {
+                SeatView seat = playerSeats[i];
+                if (i >= table.Players.Count) continue;
+
+                Player p = table.Players[i];
+                Hand hand = p.Hands[0];
+                seat.SetHand(hand.Cards, -1, ValueText(hand));
+
+                bool showPendingBet = isSoloMode && state == GameState.Betting;
+                int bet = showPendingBet ? table.SoloBet : p.CurrentBet;
+                int bank = showPendingBet ? p.Chips - table.SoloBet : p.Chips;
+                seat.SetMoney(bet, bank);
+                seat.Active = isSoloMode && state == GameState.PlayerTurns;
+
+                if (state == GameState.Done) ShowResultBadge(seat, p);
+                else seat.SetBadge("", Pal.Green);
+            }
+
             UpdateButtons();
-            UpdateUI();
         }
 
-        private void howToPlaybtn2_Click(object sender, EventArgs e)
+        private static void ShowResultBadge(SeatView seat, Player p)
         {
-            ShowHowToPlay();
+            switch (p.LastResult)
+            {
+                case RoundResult.Win: seat.SetBadge($"WIN +${p.LastNet}", Pal.Green); break;
+                case RoundResult.Push: seat.SetBadge("PUSH", Pal.Blue); break;
+                case RoundResult.Lose: seat.SetBadge($"LOSE -${-p.LastNet}", Pal.Red); break;
+                case RoundResult.Bust: seat.SetBadge($"BUST -${-p.LastNet}", Pal.Red); break;
+                default: seat.SetBadge("", Pal.Green); break;
+            }
         }
 
-        // -- shoe/player count pickers -----------------------------------
-
-        private void nudShoeSize_ValueChanged(object sender, EventArgs e)
+        private static string ValueText(Hand hand)
         {
-            // only apply if a game is already running
-            if (table != null)
-                shoeSize = (int)nudShoeSize.Value;
+            if (hand.Cards.Count == 0) return "";
+            if (hand.IsBust) return "BUST";
+            return hand.Total.ToString();
         }
 
-        private void nudPlayers_ValueChanged(object sender, EventArgs e)
+        private static string StateText(GameState state)
         {
-            if (table != null)
-                playerCount = (int)nudPlayers.Value;
+            switch (state)
+            {
+                case GameState.Betting: return "BETTING";
+                case GameState.Dealing: return "DEALING";
+                case GameState.PlayerTurns: return "PLAYER TURN";
+                case GameState.DealerTurn: return "DEALER TURN";
+                case GameState.Resolving: return "PAYING OUT";
+                case GameState.Done: return "ROUND OVER";
+            }
+            return state.ToString().ToUpper();
         }
 
         // -- button enable/disable based on GameState -----------------------------------
 
         private void UpdateButtons()
         {
-            bool isDealerTurn = table.State == GameState.DealerTurn;
-            bool isSoloPlayerTurn = isSoloMode && table.State == GameState.PlayerTurns;
-            bool isBetting = table.State == GameState.Betting;
-            bool isDealing = table.State == GameState.Dealing;
-            bool isDone = table.State == GameState.Done;
+            GameState state = table.State;
+            bool isDealerTurn = state == GameState.DealerTurn;
+            bool isSoloPlayerTurn = isSoloMode && state == GameState.PlayerTurns;
+            bool isBetting = state == GameState.Betting;
+            bool isDone = state == GameState.Done;
 
-            dealBtn.Enabled = isBetting || isDealing;
+            bool canAffordBet = !isSoloMode || (table.SoloBet > 0 && table.Players[0].Chips > 0);
+            dealBtn.Enabled = (isBetting && canAffordBet) || state == GameState.Dealing;
             dealerHitBtn.Enabled = isDealerTurn || isSoloPlayerTurn;
             standBtn.Enabled = isDealerTurn || isSoloPlayerTurn;
-            newRoundBtn.Enabled = isDone || isBetting;
+            newRoundBtn.Enabled = isDone;
+
+            int chips = table.Players.Count > 0 ? table.Players[0].Chips : 0;
+            foreach (ChipButton chip in chipButtons)
+                chip.Enabled = isSoloMode && isBetting && table.SoloBet + chip.ChipValue <= chips;
+            clearBetBtn.Enabled = isSoloMode && isBetting && table.SoloBet > 0;
         }
 
-        // -- card display -----------------------------------
-        // maps fixed designer PictureBoxes to the cards in the Table.
-        // each player only shows their first 2 cards
-        // TODO: add more PictureBoxes to extend this
-
-        private void RefreshCardDisplay()
-        {
-            if (table == null) return;
-
-            // dealer cards
-            SetCard(dealerCard1, GetDealerCard(0));
-            SetCard(dealerCard2, GetDealerCard(1));
-
-            // player cards — indexed to PictureBox names
-            SetCard(player1Card1, GetPlayerCard(0, 0));
-            SetCard(player1Card2, GetPlayerCard(0, 1));
-            SetCard(player2Card1, GetPlayerCard(1, 0));
-            SetCard(player2Card2, GetPlayerCard(1, 1));
-            SetCard(player3Card1, GetPlayerCard(2, 0));
-            SetCard(player3Card2, GetPlayerCard(2, 1));
-        }
-
-        // puts a card image into a PictureBox, or clears it if card is null
-        private void SetCard(PictureBox box, Card card)
-        {
-            if (card == null)
-            {
-                box.Image = null;
-                box.Visible = false;
-                return;
-            }
-            box.Image = card.CardImage;
-            box.Visible = true;
-            // SizeMode.Zoom keeps the card ratio inside the PictureBox
-            box.SizeMode = PictureBoxSizeMode.Zoom;
-        }
-
-        // safey — return null if the card doesnt exist
-        private Card GetDealerCard(int index)
-        {
-            var cards = table.Dealer.Hand.Cards;
-            return index < cards.Count ? cards[index] : null;
-        }
-
-        private Card GetPlayerCard(int playerIndex, int cardIndex)
-        {
-            if (playerIndex >= table.Players.Count) return null;
-            var cards = table.Players[playerIndex].Hands[0].Cards;
-            return cardIndex < cards.Count ? cards[cardIndex] : null;
-        }
-
-        // hides all card PictureBoxes between rounds
+        // hides all cards and badges between rounds
         private void ClearCardDisplay()
         {
-            var boxes = new[]
-            {
-                dealerCard1, dealerCard2,
-                player1Card1, player1Card2,
-                player2Card1, player2Card2,
-                player3Card1, player3Card2
-            };
-            foreach (var box in boxes)
-            {
-                box.Image = null;
-                box.Visible = false;
-            }
+            dealerSeat.ClearHand();
+            foreach (SeatView seat in playerSeats)
+                seat.ClearHand();
         }
 
-        // -- log box -----------------------------------------------
+        // -- log -----------------------------------------------
 
         private void Log(string message)
         {
             if (string.IsNullOrWhiteSpace(message)) return;
-            logBox.AppendText(message + "\n");
-            logBox.ScrollToCaret();
+            logBox.Append(message);
         }
-
-
-        // -- new game button -----------------------------------
-
-        private void NewGameBtn_Click(object sender, EventArgs e)
-        {
-            StartNewGame();
-            Log("Game Restarted.");
-        }
-
-        // --- unused ----------------------------------
-        private void logBox_TextChanged(object sender, EventArgs e) { }
-        private void dealerCard1_Click(object sender, EventArgs e) { }
-        private void dealerCard2_Click(object sender, EventArgs e) { }
-        private void player1Card1_Click(object sender, EventArgs e) { }
-        private void player1Card2_Click(object sender, EventArgs e) { }
-        private void player2Card1_Click(object sender, EventArgs e) { }
-        private void player2Card2_Click(object sender, EventArgs e) { }
-        private void player3Card1_Click(object sender, EventArgs e) { }
-        private void player3Card2_Click(object sender, EventArgs e) { }
-        private void gameStateLabel_Click(object sender, EventArgs e) { }
-        private void betPlayer1_Click(object sender, EventArgs e) { }
-        private void betPlayer2_Click(object sender, EventArgs e) { }
-        private void betPlayer3_Click(object sender, EventArgs e) { }
-        private void cardsValuesDealer_Click(object sender, EventArgs e) { }
-        private void cardsValuesPlayer1_Click(object sender, EventArgs e) { }
-        private void cardsValuesPlayer2_Click(object sender, EventArgs e) { }
-        private void cardsValuesPlayer3_Click(object sender, EventArgs e) { }
-        private void chipsPlayer1_Click(object sender, EventArgs e) { }
-        private void chipsPlayer2_Click(object sender, EventArgs e) { }
-        private void chipsPlayer3_Click(object sender, EventArgs e) { }
     }
 }

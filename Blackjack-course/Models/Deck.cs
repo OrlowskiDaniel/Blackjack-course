@@ -27,20 +27,16 @@ namespace Blackjack_course
 
             foreach (Suit suit in Enum.GetValues(typeof(Suit)))
             {
-                // Later changes:
-                // - load images from a folder instead of hardcoding the path
-                // - make it one loop
+                // card images are loaded once and shared by every deck (see PixelAssets)
                 for (int i = 0; i < numberedCard; i++)
                 {
                     Rank rank = (Rank)(i + 2); // start from two to get correct numbered cards ranks
-                    Image cardImage = Image.FromFile($"Resources/cards/{rank}_of_{suit}.png");
-                    cards.Add(new Card(rank, suit, cardImage));
+                    cards.Add(new Card(rank, suit, PixelAssets.CardFace(rank, suit)));
                 }
                 for (int j = 0; j < faceCards; j++)
                 {
                     Rank rank = (Rank)(j + 11); // start from 11 to get the correct fece cards ranks
-                    Image cardImage = Image.FromFile($"Resources/cards/{rank}_of_{suit}.png");
-                    cards.Add(new Card(rank, suit, cardImage));
+                    cards.Add(new Card(rank, suit, PixelAssets.CardFace(rank, suit)));
                 }
             }
 
