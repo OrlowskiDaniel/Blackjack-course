@@ -29,6 +29,24 @@ namespace Blackjack_course
         private string badgeText = "";
         private Color badgeColor = Pal.Green;
 
+        // money effect at the end of a round: floating +$/-$ text, the bank counting
+        // up, coins bursting out (win) or the lost bet dropping off the table (loss)
+        private const int EffectMs = 1500;
+        private const int CountMs = 700;
+        private DateTime effectStart = DateTime.MinValue;
+        private int effectNet;
+        private int effectStake;     // the bet that was on the table when the round ended
+        private int bankFrom, bankTo;
+        private readonly List<Particle> particles = new List<Particle>();
+        private static readonly Random rng = new Random();
+
+        private struct Particle
+        {
+            public float X, Y, VX, VY;
+            public int Size;
+            public Color Color;
+        }
+
         public SeatView()
         {
             Size = new Size(400, 230);
@@ -94,6 +112,57 @@ namespace Blackjack_course
             Invalidate();
         }
 
+        // call once when the round is paid out, before SetMoney shows the new bank
+        public void PlayMoneyEffect(int net, int newBank)
+        {
+            if (!showChips || DesignMode) return;
+            effectStart = DateTime.Now;
+            effectNet = net;
+            effectStake = bet;
+            bankFrom = bank;
+            bankTo = newBank;
+
+            particles.Clear();
+            Rectangle money = MoneyArea();
+            float cx = money.X + money.Width / 2f, cy = money.Y + 98;
+            if (net > 0)
+            {
+                // gold coins jump up out of the stack
+                Color[] colors = { Pal.Gold, PixelAssets.Lighten(Pal.Gold, 0.4f), Pal.Orange, Color.White };
+                for (int i = 0; i < 22; i++)
+                    particles.Add(new Particle
+                    {
+                        X = cx + rng.Next(-20, 21), Y = cy + rng.Next(-10, 11),
+                        VX = (float)(rng.NextDouble() * 2 - 1) * 3.2f,
+                        VY = -(float)(rng.NextDouble() * 4 + 4),
+                        Size = rng.Next(2, 4) * 2,
+                        Color = colors[rng.Next(colors.Length)]
+                    });
+            }
+            else if (net < 0)
+            {
+                // red sparks falling from where the bet was
+                Color[] colors = { Pal.Red, PixelAssets.Darken(Pal.Red, 0.3f), Pal.Muted };
+                for (int i = 0; i < 16; i++)
+                    particles.Add(new Particle
+                    {
+                        X = cx + rng.Next(-28, 29), Y = cy + rng.Next(-24, 9),
+                        VX = (float)(rng.NextDouble() * 2 - 1) * 1.2f,
+                        VY = (float)(rng.NextDouble() * 1.5),
+                        Size = rng.Next(1, 3) * 2,
+                        Color = colors[rng.Next(colors.Length)]
+                    });
+            }
+            animationTimer.Start();
+            Invalidate();
+        }
+
+        private double EffectElapsed => (DateTime.Now - effectStart).TotalMilliseconds;
+        private bool EffectRunning => EffectElapsed < EffectMs;
+
+        private Rectangle MoneyArea() =>
+            new Rectangle(Width - SideWidth - 8, HeaderHeight + 6, SideWidth, Height - HeaderHeight - 14);
+
         public void SetBadge(string text, Color color)
         {
             badgeText = text ?? "";
@@ -106,7 +175,7 @@ namespace Blackjack_course
             DateTime now = DateTime.Now;
             foreach (DateTime t in dealtAt)
                 if ((now - t).TotalMilliseconds < SlideMs) return true;
-            return false;
+            return EffectRunning;
         }
 
         protected override void PaintPixel(Graphics g)
@@ -115,6 +184,13 @@ namespace Blackjack_course
 
             // seat panel
             Color border = active ? Pal.Gold : Pal.PanelBorder;
+            // seat border pulses green / red when money is won or lost
+            if (EffectRunning && effectNet != 0)
+            {
+                double pulse = Math.Max(0, 1 - EffectElapsed / 900.0);
+                if ((int)(EffectElapsed / 120) % 2 == 0 && pulse > 0)
+                    border = effectNet > 0 ? Pal.Green : Pal.Red;
+            }
             PixelAssets.FillNotched(g, Pal.Ink, outer, 6);
             PixelAssets.FillNotched(g, border, Rectangle.Inflate(outer, -2, -2), 6);
             PixelAssets.FillNotched(g, Color.FromArgb(150, 20, 17, 30), Rectangle.Inflate(outer, -6, -6), 4);
@@ -142,10 +218,13 @@ namespace Blackjack_course
             DrawCards(g, cardArea);
 
             if (showChips)
-                DrawMoney(g, new Rectangle(Width - SideWidth - 8, HeaderHeight + 6, SideWidth, Height - HeaderHeight - 14));
+                DrawMoney(g, MoneyArea());
 
             if (!string.IsNullOrEmpty(badgeText))
                 DrawBadge(g, cardArea);
+
+            if (showChips && EffectRunning)
+                DrawMoneyEffect(g, MoneyArea());
         }
 
         private void DrawCards(Graphics g, Rectangle area)
@@ -204,8 +283,25 @@ namespace Blackjack_course
             Image sample = PixelAssets.Chip(1);
             if (sample != null) chipSize = sample.Width * PixelAssets.Scale;
 
-            int baseY = area.Y + 108;
+            int baseY = area.Y + 98;
             int cx = area.X + (area.Width - chipSize) / 2;
+
+            // the lost bet slides down and fades away
+            if (EffectRunning && effectNet < 0 && chips.Count == 0 && effectStake > 0)
+            {
+                double t = Math.Min(1.0, EffectElapsed / 700.0);
+                List<int> lost = PixelAssets.BreakIntoChips(effectStake);
+                if (lost.Count > maxShown) lost = lost.GetRange(0, maxShown);
+                lost.Reverse();
+                using (var attrs = FadeAttributes((float)(1 - t)))
+                    for (int i = 0; i < lost.Count; i++)
+                    {
+                        Image chip = PixelAssets.Chip(lost[lost.Count - 1 - i]);
+                        if (chip == null) continue;
+                        int y = baseY - chipSize / 2 - i * 6 + (int)(t * t * 40);
+                        g.DrawImage(chip, new Rectangle(cx, y, chipSize, chipSize), 0, 0, chip.Width, chip.Height, GraphicsUnit.Pixel, attrs);
+                    }
+            }
             for (int i = 0; i < chips.Count; i++)
             {
                 Image chip = PixelAssets.Chip(chips[chips.Count - 1 - i]);
@@ -219,11 +315,66 @@ namespace Blackjack_course
                     g.DrawEllipse(pen, cx + 6, baseY - chipSize / 2 + 6, chipSize - 12, chipSize - 12);
             }
 
-            Font small = PixelAssets.Font(14f);
-            PixelAssets.DrawText(g, "BET $" + bet, small, Pal.Gold,
-                new Rectangle(area.X - 4, area.Bottom - 46, area.Width + 8, 20));
-            PixelAssets.DrawText(g, "BANK $" + bank, small, Pal.Cream,
-                new Rectangle(area.X - 4, area.Bottom - 24, area.Width + 8, 20));
+            // small caption on the left, big amount on the right
+            Font caption = PixelAssets.Font(14f);
+            Font amount = PixelAssets.Font(20f);
+            var betRow = new Rectangle(area.X - 4, area.Bottom - 54, area.Width - 6, 26);
+            var bankRow = new Rectangle(area.X - 4, area.Bottom - 26, area.Width - 6, 26);
+            PixelAssets.DrawText(g, "BET", caption, Pal.Muted, betRow, StringAlignment.Near);
+            PixelAssets.DrawText(g, "$" + bet, amount, Pal.Gold, betRow, StringAlignment.Far);
+            PixelAssets.DrawText(g, "BANK", caption, Pal.Muted, bankRow, StringAlignment.Near);
+
+            // bank counts up to the new amount and flashes while it changes
+            int shownBank = bank;
+            Color bankColor = Pal.Cream;
+            if (EffectRunning)
+            {
+                double t = Math.Min(1.0, EffectElapsed / CountMs);
+                double ease = 1 - Math.Pow(1 - t, 3);
+                shownBank = (int)Math.Round(bankFrom + (bankTo - bankFrom) * ease);
+                if (EffectElapsed < CountMs + 300)
+                    bankColor = effectNet > 0 ? PixelAssets.Lighten(Pal.Green, 0.35f)
+                              : effectNet < 0 ? PixelAssets.Lighten(Pal.Red, 0.3f) : Pal.Cream;
+            }
+            PixelAssets.DrawText(g, "$" + shownBank, amount, bankColor, bankRow, StringAlignment.Far);
+        }
+
+        private void DrawMoneyEffect(Graphics g, Rectangle area)
+        {
+            double ms = EffectElapsed;
+            float seconds = (float)(ms / 1000.0);
+
+            // particles with simple gravity
+            foreach (Particle p in particles)
+            {
+                float frames = seconds * 60f;
+                float x = p.X + p.VX * frames;
+                float y = p.Y + p.VY * frames + 0.12f * frames * frames;
+                int alpha = (int)(255 * Math.Max(0, 1 - ms / 1100.0));
+                if (alpha <= 0) continue;
+                using (var b = new SolidBrush(Color.FromArgb(alpha, p.Color)))
+                    g.FillRectangle(b, (int)x, (int)y, p.Size, p.Size);
+            }
+
+            // floating +$ / -$ text that pops in, rises and fades out
+            string text = effectNet > 0 ? "+$" + effectNet : effectNet < 0 ? "-$" + (-effectNet) : "PUSH";
+            Color color = effectNet > 0 ? PixelAssets.Lighten(Pal.Green, 0.25f)
+                        : effectNet < 0 ? Pal.Red : Pal.Blue;
+            double rise = Math.Min(1.0, ms / EffectMs);
+            int alphaText = ms < EffectMs - 400 ? 255 : (int)(255 * Math.Max(0, (EffectMs - ms) / 400.0));
+            float size = ms < 120 ? 32f : 24f; // quick "pop" on the first frames
+            int y0 = area.Y + 70 - (int)(rise * 46);
+            var rect = new Rectangle(area.X - 20, y0, area.Width + 30, 34);
+            PixelAssets.DrawText(g, text, PixelAssets.Font(size), Color.FromArgb(alphaText, color), rect,
+                StringAlignment.Center, StringAlignment.Center, alphaText > 128 ? 3 : 0);
+        }
+
+        private static System.Drawing.Imaging.ImageAttributes FadeAttributes(float alpha)
+        {
+            var matrix = new System.Drawing.Imaging.ColorMatrix { Matrix33 = Math.Max(0f, Math.Min(1f, alpha)) };
+            var attrs = new System.Drawing.Imaging.ImageAttributes();
+            attrs.SetColorMatrix(matrix);
+            return attrs;
         }
 
         private void DrawBadge(Graphics g, Rectangle cardArea)
