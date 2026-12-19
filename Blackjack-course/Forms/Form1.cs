@@ -16,15 +16,18 @@ namespace Blackjack_course
         private readonly ChipButton[] chipButtons;
 
         // things that happen on their own after a short wait (shown in the countdown bar)
-        private enum AutoStep { None, NextRound, Deal, GameOver }
+        private enum AutoStep { None, NextRound, GameOver }
         private const int TickMs = 50;
-        private const int NextRoundDelayMs = 2600;
-        private const int DealDelayMs = 2500;
-        private const int FirstDealDelayMs = 4000;
+        private const int NextRoundDelayMs = 1800;
         private const int GameOverDelayMs = 1600;
         private readonly Timer flowTimer = new Timer { Interval = TickMs };
         private AutoStep autoStep = AutoStep.None;
         private int autoLeftMs, autoTotalMs;
+
+        // solo: result of the previous hand, shown in the bar while betting on the next one
+        private string lastHandText;
+        private bool payoutAnimated; // money effect already played for this round
+        private Color lastHandColor;
 
         public Form1()
         {
@@ -137,6 +140,8 @@ namespace Blackjack_course
         {
             // take values from the steppers
             CancelAuto();
+            lastHandText = null;
+            payoutAnimated = false;
             shoeSize = Math.Max(1, pauseMenu.Decks);
             playerCount = Math.Max(1, pauseMenu.Players);
 
@@ -148,15 +153,15 @@ namespace Blackjack_course
             ClearCardDisplay();
             logBox.Clear();
             Log(isSoloMode
-                ? $"Solo game started with a {shoeSize}-deck shoe. Pick your chips - the cards are dealt automatically."
+                ? $"Solo game started with a {shoeSize}-deck shoe. Look at your first card, pick your chips and press Place Bet."
                 : $"New game - {playerCount} players, {shoeSize}-deck shoe. Press Deal.");
-            if (isSoloMode) ScheduleDealIfBetPlaced(FirstDealDelayMs);
             RefreshTable();
         }
 
         // -- game button handlers ---------------------------------
 
         private void dealBtn_Click(object sender, EventArgs e) => Deal();
+        private void placeBetBtn_Click(object sender, EventArgs e) => Deal();
 
         private void dealerHitBtn_Click(object sender, EventArgs e)
         {
@@ -172,19 +177,24 @@ namespace Blackjack_course
             AfterMove();
         }
 
-        // betting and dealing happen in one step (automatic in solo mode)
+        // betting and dealing happen in one step (solo: placing the bet deals the second cards)
         private void Deal()
         {
             if (table == null) return;
             CancelAuto();
 
+            // training: the results stay on the table until the dealer deals again
+            if (table.State == GameState.Done && !isSoloMode)
+                BeginNextRound();
+
             if (table.State == GameState.Betting)
             {
                 if (isSoloMode && (table.SoloBet <= 0 || table.SoloBet > table.Players[0].Chips)) return;
-                table.NextMove("deal");
-                Log(isSoloMode ? $"You bet ${table.Players[0].CurrentBet}." : "Bets placed.");
+                string betLog = table.NextMove("deal");
+                Log(isSoloMode ? betLog : "Bets placed.");
             }
 
+            // second cards go out as soon as the bet is placed
             if (table.State == GameState.Dealing)
                 Log(table.NextMove("deal"));
 
@@ -201,6 +211,14 @@ namespace Blackjack_course
             for (int guard = 0; table.State == GameState.Resolving && guard < 5; guard++)
                 Log(table.NextMove(""));
 
+            // money win/lose animation, started once when the round is paid out
+            if (table.State == GameState.Done && !payoutAnimated)
+            {
+                payoutAnimated = true;
+                for (int i = 0; i < table.Players.Count && i < playerSeats.Length; i++)
+                    playerSeats[i].PlayMoneyEffect(table.Players[i].LastNet, table.Players[i].Chips);
+            }
+
             RefreshTable();
 
             if (table.State == GameState.Done)
@@ -208,13 +226,18 @@ namespace Blackjack_course
                 if (isSoloMode && table.Players[0].Chips <= 0)
                     Schedule(AutoStep.GameOver, GameOverDelayMs);
                 else
+                {
+                    if (isSoloMode) RememberLastHand(table.Players[0]);
+                    // short pause so the dealer's hand and the result can be seen
                     Schedule(AutoStep.NextRound, NextRoundDelayMs);
+                }
             }
         }
 
         private void BeginNextRound()
         {
             table.NewRound();
+            payoutAnimated = false;
             ClearCardDisplay();
             Log("--- New Round ---");
 
@@ -222,9 +245,21 @@ namespace Blackjack_course
             {
                 // keep the last bet if it is still affordable
                 table.SetSoloBet(table.SoloBet);
-                ScheduleDealIfBetPlaced(DealDelayMs);
+                Log($"Your first card: {table.Players[0].Hands[0].Total}. Dealer shows {table.Dealer.Hand.Total}. Place your bet.");
             }
             RefreshTable();
+        }
+
+        private void RememberLastHand(Player p)
+        {
+            switch (p.LastResult)
+            {
+                case RoundResult.Win: lastHandText = $"WON ${p.LastNet}"; lastHandColor = Pal.Green; break;
+                case RoundResult.Push: lastHandText = "PUSH, BET RETURNED"; lastHandColor = Pal.Blue; break;
+                case RoundResult.Lose: lastHandText = $"LOST ${-p.LastNet}"; lastHandColor = Pal.Red; break;
+                case RoundResult.Bust: lastHandText = $"BUST, LOST ${-p.LastNet}"; lastHandColor = Pal.Red; break;
+                default: lastHandText = null; break;
+            }
         }
 
         private void ShowGameOver()
@@ -251,15 +286,6 @@ namespace Blackjack_course
             UpdateMeter();
         }
 
-        // solo: the round is dealt by itself a moment after a bet is on the table
-        private void ScheduleDealIfBetPlaced(int delayMs)
-        {
-            bool canDeal = isSoloMode && table.State == GameState.Betting &&
-                           table.SoloBet > 0 && table.SoloBet <= table.Players[0].Chips;
-            if (canDeal) Schedule(AutoStep.Deal, delayMs);
-            else CancelAuto();
-        }
-
         private void flowTimer_Tick(object sender, EventArgs e)
         {
             // the countdown waits while the menu is open
@@ -276,7 +302,6 @@ namespace Blackjack_course
             switch (step)
             {
                 case AutoStep.NextRound: BeginNextRound(); break;
-                case AutoStep.Deal: Deal(); break;
                 case AutoStep.GameOver: ShowGameOver(); break;
             }
             UpdateMeter();
@@ -285,31 +310,25 @@ namespace Blackjack_course
         // clicking the bar (or SPACE) skips the wait
         private void roundMeter_Click(object sender, EventArgs e)
         {
-            if (autoStep != AutoStep.None && autoStep != AutoStep.GameOver) RunAutoStep();
+            if (autoStep == AutoStep.NextRound) RunAutoStep();
         }
 
         private void UpdateMeter()
         {
             if (table == null) return;
-            int seconds = (autoLeftMs + 999) / 1000;
-            float done = autoTotalMs > 0 ? 1f - (float)autoLeftMs / autoTotalMs : 0f;
-            bool skippable = autoStep == AutoStep.NextRound || autoStep == AutoStep.Deal;
-
-            switch (autoStep)
+            bool skippable = autoStep == AutoStep.NextRound;
+            if (autoStep == AutoStep.NextRound)
             {
-                case AutoStep.NextRound:
-                    SetMeter($"NEXT ROUND IN {seconds}", done, Pal.Green);
-                    break;
-                case AutoStep.Deal:
-                    SetMeter($"DEALING ${table.SoloBet} BET IN {seconds}", done, Pal.Gold);
-                    break;
-                case AutoStep.GameOver:
-                    SetMeter("ROUND OVER", 1f, Pal.Red);
-                    break;
-                default:
-                    SetMeter(IdleMeterText(), 0f, Pal.Gold);
-                    break;
+                int seconds = (autoLeftMs + 999) / 1000;
+                float done = autoTotalMs > 0 ? 1f - (float)autoLeftMs / autoTotalMs : 0f;
+                SetMeter($"NEXT ROUND IN {seconds}", done, Pal.Green);
             }
+            else if (autoStep == AutoStep.GameOver)
+                SetMeter("ROUND OVER", 1f, Pal.Red);
+            else if (isSoloMode && table.State == GameState.Betting && lastHandText != null)
+                SetMeter("LAST HAND: " + lastHandText, 1f, lastHandColor);
+            else
+                SetMeter(IdleMeterText(), 0f, Pal.Gold);
             roundMeter.Hint = skippable ? "SPACE" : "";
             roundMeter.Cursor = skippable ? Cursors.Hand : Cursors.Default;
         }
@@ -326,11 +345,14 @@ namespace Blackjack_course
             switch (table.State)
             {
                 case GameState.Betting:
-                    return isSoloMode ? "PICK CHIPS TO PLACE A BET" : "PRESS DEAL TO START THE ROUND";
+                    if (!isSoloMode) return "PRESS DEAL TO START THE ROUND";
+                    return table.SoloBet > 0 ? "PRESS PLACE BET WHEN YOU ARE READY" : "PICK CHIPS TO PLACE A BET";
                 case GameState.PlayerTurns:
                     return isSoloMode ? "HIT OR STAND?" : "PLAYERS ARE THINKING...";
                 case GameState.DealerTurn:
                     return isSoloMode ? "DEALER IS PLAYING..." : "YOUR CALL: HIT OR STAND";
+                case GameState.Done:
+                    return isSoloMode ? "" : "PRESS DEAL FOR THE NEXT ROUND";
                 default:
                     return "";
             }
@@ -384,8 +406,9 @@ namespace Blackjack_course
                         return true;
                     case Keys.Space:
                     case Keys.Enter:
-                        if (autoStep == AutoStep.NextRound || autoStep == AutoStep.Deal) RunAutoStep();
+                        if (autoStep == AutoStep.NextRound) RunAutoStep();
                         else if (!isSoloMode && dealBtn.Enabled) Deal();
+                        else if (isSoloMode && placeBetBtn.Enabled) Deal();
                         return true;
                 }
             }
@@ -404,7 +427,6 @@ namespace Blackjack_course
             if (!(sender is ChipButton chip) || table == null) return;
             if (table.State != GameState.Betting) return;
             table.SetSoloBet(table.SoloBet + chip.ChipValue);
-            ScheduleDealIfBetPlaced(DealDelayMs); // restart the countdown
             RefreshTable();
         }
 
@@ -412,7 +434,6 @@ namespace Blackjack_course
         {
             if (table == null || table.State != GameState.Betting) return;
             table.SetSoloBet(0);
-            CancelAuto();
             RefreshTable();
         }
 
@@ -429,7 +450,8 @@ namespace Blackjack_course
             // dealer hole card stays face down while the solo player is deciding
             bool hideHoleCard = isSoloMode && state == GameState.PlayerTurns;
             // last round's hands stay in the model until the next deal, so keep the felt empty while betting
-            bool emptyTable = state == GameState.Betting;
+            // (solo deals the first cards before betting, so those stay visible)
+            bool emptyTable = state == GameState.Betting && !isSoloMode;
             Hand dealerHand = table.Dealer.Hand;
             if (emptyTable) dealerSeat.SetHand(NoCards, -1, "");
             else dealerSeat.SetHand(dealerHand.Cards, hideHoleCard ? 1 : -1,
@@ -505,7 +527,8 @@ namespace Blackjack_course
             bool isBetting = state == GameState.Betting;
 
             bool canAffordBet = !isSoloMode || (table.SoloBet > 0 && table.Players[0].Chips > 0);
-            dealBtn.Enabled = (isBetting && canAffordBet) || state == GameState.Dealing;
+            dealBtn.Enabled = (isBetting && canAffordBet) || state == GameState.Dealing ||
+                              (!isSoloMode && state == GameState.Done);
             dealerHitBtn.Enabled = isDealerTurn || isSoloPlayerTurn;
             standBtn.Enabled = isDealerTurn || isSoloPlayerTurn;
 
@@ -513,6 +536,7 @@ namespace Blackjack_course
             foreach (ChipButton chip in chipButtons)
                 chip.Enabled = isSoloMode && isBetting && table.SoloBet + chip.ChipValue <= chips;
             clearBetBtn.Enabled = isSoloMode && isBetting && table.SoloBet > 0;
+            placeBetBtn.Enabled = isSoloMode && isBetting && canAffordBet && table.SoloBet <= chips;
         }
 
         // hides all cards and badges between rounds

@@ -35,11 +35,11 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
 - How to Play reference - in-app image guide accessible from the main menu and the pause menu
 - Pause menu - MENU button in the top-right corner or ESC: resume, rules, table settings, new game (asks before resetting your run), main menu, quit
-- Keyboard shortcuts - H hit, S stand, SPACE deal / skip the countdown, ESC menu
+- Keyboard shortcuts - H hit, S stand, SPACE deal / place bet / skip the countdown, ESC menu
 - Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
 - Chip betting in Solo Blackjack - click $1 / $5 / $25 / $100 / $500 chips to build your bet, bets show as chip stacks on the table
-- Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost
+- Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost, plus a money animation (floating +$ / -$, coins bursting out on a win, the lost bet dropping away on a loss, the bank counting to its new amount)
 - Test panel that lives in testing branch - a separate testing window for verifying core class logic (Deck, Shoe, Hand, Dealer, Player)
 
 
@@ -92,9 +92,9 @@ Choose Dealer Training or Solo Blackjack from the Play menu.
 
 Dealer Training: players place fixed bets, the dealer deals two cards to everyone, automatic players follow basic strategy, then the user controls the dealer's hand with Hit or Stand.
 
-Solo Blackjack: the player picks chips for a bet; a few seconds later the cards are dealt automatically (clicking more chips restarts the countdown). The player chooses Hit or Stand, the dealer then hits below 17 and the round resolves automatically. Running out of chips offers a new run.
+Solo Blackjack: the player and the dealer each get their first card face up. The player picks chips (no time limit) and presses Place Bet, which deals the second cards (the dealer's second card face down). From there the player chooses Hit or Stand as normal, the dealer then hits below 17 and the round resolves automatically. Running out of chips offers a new run.
 
-After either mode resolves, the next round starts automatically after a short countdown (press SPACE or click the bar to skip it). Deck and player settings are in the pause menu and apply when a new game starts.
+After a round resolves, the result stays on the table for a short countdown (about 2 seconds, press SPACE or click the bar to skip it) and then the next round starts. In Dealer Training you can also press Deal straight away to start and deal the next round. Deck and player settings are in the pause menu and apply when a new game starts.
 
 ## Card naming convention
 Card images must follow this exact format:

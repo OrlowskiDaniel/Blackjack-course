@@ -55,6 +55,20 @@ namespace Blackjack_course
                 players.Add(new Player(500)); // 500$ for each player
 
             State = GameState.Betting;
+            if (IsSoloMode) DealFirstCards();
+        }
+
+        // solo: everyone gets their first card face up before the bet is placed,
+        // the second card is dealt once the bet is placed
+        private void DealFirstCards()
+        {
+            foreach (Player p in players)
+            {
+                p.Reset();
+                p.Hands[0].Hit(dealer.Deal(shoe));
+            }
+            dealer.Reset();
+            dealer.Hand.Hit(dealer.Deal(shoe));
         }
 
         // form1 calls this with hit, stand, deal...
@@ -79,10 +93,18 @@ namespace Blackjack_course
 
         private string StartBetting()
         {
+            if (IsSoloMode)
+            {
+                // first cards are already on the table, only take the bet
+                players[0].PlaceBet(SoloBet);
+                State = GameState.Dealing;
+                return $"You bet ${players[0].CurrentBet}.";
+            }
+
             foreach (Player p in players)
             {
                 p.Reset();
-                p.PlaceBet(IsSoloMode ? SoloBet : DefaultBet);
+                p.PlaceBet(DefaultBet);
             }
             dealer.Reset();
             State = GameState.Dealing;
@@ -93,17 +115,20 @@ namespace Blackjack_course
         {
             // two steps: give every player 1 card, then repeat
             // make it how real dealers deal cards
+            // (in solo mode the first card is already out, so only the second one is dealt)
             for (int round = 0; round < 2; round++)
             {
                 foreach (Player p in players)
-                    p.Hands[0].Hit(dealer.Deal(shoe));
+                    if (p.Hands[0].Cards.Count < 2) p.Hands[0].Hit(dealer.Deal(shoe));
 
-                dealer.Hand.Hit(dealer.Deal(shoe));
+                if (dealer.Hand.Cards.Count < 2) dealer.Hand.Hit(dealer.Deal(shoe));
             }
 
             activePlayerIndex = 0;
             State = GameState.PlayerTurns;
-            return IsSoloMode ? "Your turn: choose hit or stand." : RunPlayerTurns();
+            return IsSoloMode
+                ? $"Second card dealt, you have {players[0].Hands[0].Total}. Choose hit or stand."
+                : RunPlayerTurns();
         }
 
         private string RunPlayerTurns()
@@ -249,6 +274,7 @@ namespace Blackjack_course
                 shoe.Shuffle();
             }
             State = GameState.Betting;
+            if (IsSoloMode) DealFirstCards();
         }
     }
 }

@@ -64,6 +64,7 @@
             this.chip100Btn = new Blackjack_course.ChipButton();
             this.chip500Btn = new Blackjack_course.ChipButton();
             this.clearBetBtn = new Blackjack_course.PixelButton();
+            this.placeBetBtn = new Blackjack_course.PixelButton();
             this.logBox = new Blackjack_course.LogView();
             this.tableBg.SuspendLayout();
             this.menuPanel.SuspendLayout();
@@ -373,6 +374,7 @@
             this.chipTray.Controls.Add(this.chip100Btn);
             this.chipTray.Controls.Add(this.chip500Btn);
             this.chipTray.Controls.Add(this.clearBetBtn);
+            this.chipTray.Controls.Add(this.placeBetBtn);
             this.chipTray.Location = new System.Drawing.Point(548, 500);
             this.chipTray.Name = "chipTray";
             this.chipTray.Size = new System.Drawing.Size(400, 208);
@@ -435,12 +437,24 @@
             //
             this.clearBetBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(227)))), ((int)(((byte)(59)))), ((int)(((byte)(59)))));
             this.clearBetBtn.FontPixelSize = 14F;
-            this.clearBetBtn.Location = new System.Drawing.Point(16, 148);
+            this.clearBetBtn.Location = new System.Drawing.Point(16, 146);
             this.clearBetBtn.Name = "clearBetBtn";
-            this.clearBetBtn.Size = new System.Drawing.Size(368, 44);
+            this.clearBetBtn.Size = new System.Drawing.Size(128, 50);
             this.clearBetBtn.TabIndex = 6;
-            this.clearBetBtn.Text = "CLEAR BET";
+            this.clearBetBtn.Text = "CLEAR";
             this.clearBetBtn.Click += new System.EventHandler(this.clearBetBtn_Click);
+            //
+            // placeBetBtn
+            //
+            this.placeBetBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(154)))), ((int)(((byte)(110)))));
+            this.placeBetBtn.FontPixelSize = 18F;
+            this.placeBetBtn.Hint = "SPACE";
+            this.placeBetBtn.Location = new System.Drawing.Point(152, 146);
+            this.placeBetBtn.Name = "placeBetBtn";
+            this.placeBetBtn.Size = new System.Drawing.Size(232, 50);
+            this.placeBetBtn.TabIndex = 7;
+            this.placeBetBtn.Text = "PLACE BET";
+            this.placeBetBtn.Click += new System.EventHandler(this.placeBetBtn_Click);
             //
             // logBox
             //
@@ -509,6 +523,7 @@
         private Blackjack_course.ChipButton chip100Btn;
         private Blackjack_course.ChipButton chip500Btn;
         private Blackjack_course.PixelButton clearBetBtn;
+        private Blackjack_course.PixelButton placeBetBtn;
         private Blackjack_course.LogView logBox;
     }
 }
