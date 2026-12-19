@@ -45,10 +45,6 @@
             this.gameStateLabel = new Blackjack_course.PixelLabel();
             this.shoeLabel = new Blackjack_course.PixelLabel();
             this.dealerSeat = new Blackjack_course.SeatView();
-            this.settingsPanel = new Blackjack_course.PixelPanel();
-            this.playersStepper = new Blackjack_course.PixelStepper();
-            this.decksStepper = new Blackjack_course.PixelStepper();
-            this.NewGameBtn = new Blackjack_course.PixelButton();
             this.player1Seat = new Blackjack_course.SeatView();
             this.player2Seat = new Blackjack_course.SeatView();
             this.player3Seat = new Blackjack_course.SeatView();
@@ -57,9 +53,9 @@
             this.dealBtn = new Blackjack_course.PixelButton();
             this.dealerHitBtn = new Blackjack_course.PixelButton();
             this.standBtn = new Blackjack_course.PixelButton();
-            this.newRoundBtn = new Blackjack_course.PixelButton();
-            this.howToPlaybtn2 = new Blackjack_course.PixelButton();
-            this.menuBtn = new Blackjack_course.PixelButton();
+            this.roundMeter = new Blackjack_course.PixelMeter();
+            this.pauseBtn = new Blackjack_course.PixelButton();
+            this.pauseMenu = new Blackjack_course.PauseMenu();
             this.chipTray = new Blackjack_course.PixelPanel();
             this.chipTrayLabel = new Blackjack_course.PixelLabel();
             this.chip1Btn = new Blackjack_course.ChipButton();
@@ -74,13 +70,13 @@
             this.modeSelectionPanel.SuspendLayout();
             this.gamePanel.SuspendLayout();
             this.statusPanel.SuspendLayout();
-            this.settingsPanel.SuspendLayout();
             this.actionBtnPanel.SuspendLayout();
             this.chipTray.SuspendLayout();
             this.SuspendLayout();
             //
             // tableBg
             //
+            this.tableBg.Controls.Add(this.pauseMenu);
             this.tableBg.Controls.Add(this.gamePanel);
             this.tableBg.Controls.Add(this.modeSelectionPanel);
             this.tableBg.Controls.Add(this.menuPanel);
@@ -196,9 +192,9 @@
             // gamePanel
             //
             this.gamePanel.BackColor = System.Drawing.Color.Transparent;
+            this.gamePanel.Controls.Add(this.pauseBtn);
             this.gamePanel.Controls.Add(this.statusPanel);
             this.gamePanel.Controls.Add(this.dealerSeat);
-            this.gamePanel.Controls.Add(this.settingsPanel);
             this.gamePanel.Controls.Add(this.player1Seat);
             this.gamePanel.Controls.Add(this.player2Seat);
             this.gamePanel.Controls.Add(this.player3Seat);
@@ -260,47 +256,6 @@
             this.dealerSeat.TabIndex = 1;
             this.dealerSeat.Title = "DEALER";
             //
-            // settingsPanel
-            //
-            this.settingsPanel.Controls.Add(this.playersStepper);
-            this.settingsPanel.Controls.Add(this.decksStepper);
-            this.settingsPanel.Controls.Add(this.NewGameBtn);
-            this.settingsPanel.Location = new System.Drawing.Point(924, 12);
-            this.settingsPanel.Name = "settingsPanel";
-            this.settingsPanel.Size = new System.Drawing.Size(340, 168);
-            this.settingsPanel.TabIndex = 2;
-            //
-            // playersStepper
-            //
-            this.playersStepper.Location = new System.Drawing.Point(16, 14);
-            this.playersStepper.Maximum = 3;
-            this.playersStepper.Name = "playersStepper";
-            this.playersStepper.Size = new System.Drawing.Size(308, 36);
-            this.playersStepper.TabIndex = 0;
-            this.playersStepper.Text = "PLAYERS";
-            this.playersStepper.Value = 3;
-            this.playersStepper.ValueChanged += new System.EventHandler(this.playersStepper_ValueChanged);
-            //
-            // decksStepper
-            //
-            this.decksStepper.Location = new System.Drawing.Point(16, 58);
-            this.decksStepper.Name = "decksStepper";
-            this.decksStepper.Size = new System.Drawing.Size(308, 36);
-            this.decksStepper.TabIndex = 1;
-            this.decksStepper.Text = "DECKS";
-            this.decksStepper.Value = 8;
-            this.decksStepper.ValueChanged += new System.EventHandler(this.decksStepper_ValueChanged);
-            //
-            // NewGameBtn
-            //
-            this.NewGameBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(138)))), ((int)(((byte)(36)))));
-            this.NewGameBtn.Location = new System.Drawing.Point(16, 106);
-            this.NewGameBtn.Name = "NewGameBtn";
-            this.NewGameBtn.Size = new System.Drawing.Size(308, 48);
-            this.NewGameBtn.TabIndex = 2;
-            this.NewGameBtn.Text = "NEW GAME / RESET";
-            this.NewGameBtn.Click += new System.EventHandler(this.NewGameBtn_Click);
-            //
             // player1Seat
             //
             this.player1Seat.Location = new System.Drawing.Point(16, 256);
@@ -331,9 +286,7 @@
             this.actionBtnPanel.Controls.Add(this.dealBtn);
             this.actionBtnPanel.Controls.Add(this.dealerHitBtn);
             this.actionBtnPanel.Controls.Add(this.standBtn);
-            this.actionBtnPanel.Controls.Add(this.newRoundBtn);
-            this.actionBtnPanel.Controls.Add(this.howToPlaybtn2);
-            this.actionBtnPanel.Controls.Add(this.menuBtn);
+            this.actionBtnPanel.Controls.Add(this.roundMeter);
             this.actionBtnPanel.Location = new System.Drawing.Point(16, 500);
             this.actionBtnPanel.Name = "actionBtnPanel";
             this.actionBtnPanel.Size = new System.Drawing.Size(520, 208);
@@ -352,10 +305,11 @@
             this.dealBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(111)))), ((int)(((byte)(214)))));
             this.dealBtn.Location = new System.Drawing.Point(16, 46);
             this.dealBtn.Name = "dealBtn";
-            this.dealBtn.Size = new System.Drawing.Size(156, 64);
+            this.dealBtn.Size = new System.Drawing.Size(156, 92);
             this.dealBtn.TabIndex = 1;
             this.dealBtn.Text = "DEAL";
             this.dealBtn.FontPixelSize = 20F;
+            this.dealBtn.Hint = "SPACE";
             this.dealBtn.Click += new System.EventHandler(this.dealBtn_Click);
             //
             // dealerHitBtn
@@ -363,9 +317,10 @@
             this.dealerHitBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(227)))), ((int)(((byte)(59)))), ((int)(((byte)(59)))));
             this.dealerHitBtn.Location = new System.Drawing.Point(182, 46);
             this.dealerHitBtn.Name = "dealerHitBtn";
-            this.dealerHitBtn.Size = new System.Drawing.Size(156, 64);
+            this.dealerHitBtn.Size = new System.Drawing.Size(156, 92);
             this.dealerHitBtn.TabIndex = 2;
             this.dealerHitBtn.Text = "DEALER HIT";
+            this.dealerHitBtn.Hint = "H";
             this.dealerHitBtn.Click += new System.EventHandler(this.dealerHitBtn_Click);
             //
             // standBtn
@@ -373,40 +328,41 @@
             this.standBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(240)))), ((int)(((byte)(138)))), ((int)(((byte)(36)))));
             this.standBtn.Location = new System.Drawing.Point(348, 46);
             this.standBtn.Name = "standBtn";
-            this.standBtn.Size = new System.Drawing.Size(156, 64);
+            this.standBtn.Size = new System.Drawing.Size(156, 92);
             this.standBtn.TabIndex = 3;
             this.standBtn.Text = "STAND";
+            this.standBtn.Hint = "S";
             this.standBtn.Click += new System.EventHandler(this.standBtn_Click);
             //
-            // newRoundBtn
+            // roundMeter
             //
-            this.newRoundBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(154)))), ((int)(((byte)(110)))));
-            this.newRoundBtn.Location = new System.Drawing.Point(16, 126);
-            this.newRoundBtn.Name = "newRoundBtn";
-            this.newRoundBtn.Size = new System.Drawing.Size(156, 56);
-            this.newRoundBtn.TabIndex = 4;
-            this.newRoundBtn.Text = "NEW ROUND";
-            this.newRoundBtn.Click += new System.EventHandler(this.newRoundBtn_Click);
+            this.roundMeter.Location = new System.Drawing.Point(16, 150);
+            this.roundMeter.Name = "roundMeter";
+            this.roundMeter.Size = new System.Drawing.Size(488, 42);
+            this.roundMeter.TabIndex = 4;
+            this.roundMeter.Click += new System.EventHandler(this.roundMeter_Click);
             //
-            // howToPlaybtn2
+            // pauseBtn
             //
-            this.howToPlaybtn2.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(138)))), ((int)(((byte)(79)))), ((int)(((byte)(209)))));
-            this.howToPlaybtn2.Location = new System.Drawing.Point(182, 126);
-            this.howToPlaybtn2.Name = "howToPlaybtn2";
-            this.howToPlaybtn2.Size = new System.Drawing.Size(156, 56);
-            this.howToPlaybtn2.TabIndex = 5;
-            this.howToPlaybtn2.Text = "RULES";
-            this.howToPlaybtn2.Click += new System.EventHandler(this.howToPlaybtn2_Click);
+            this.pauseBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(74)))), ((int)(((byte)(66)))), ((int)(((byte)(102)))));
+            this.pauseBtn.Hint = "ESC";
+            this.pauseBtn.Location = new System.Drawing.Point(1096, 12);
+            this.pauseBtn.MenuIcon = true;
+            this.pauseBtn.Name = "pauseBtn";
+            this.pauseBtn.Size = new System.Drawing.Size(168, 72);
+            this.pauseBtn.TabIndex = 9;
+            this.pauseBtn.Text = "MENU";
+            this.pauseBtn.FontPixelSize = 18F;
+            this.pauseBtn.Click += new System.EventHandler(this.pauseBtn_Click);
             //
-            // menuBtn
+            // pauseMenu
             //
-            this.menuBtn.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(74)))), ((int)(((byte)(66)))), ((int)(((byte)(102)))));
-            this.menuBtn.Location = new System.Drawing.Point(348, 126);
-            this.menuBtn.Name = "menuBtn";
-            this.menuBtn.Size = new System.Drawing.Size(156, 56);
-            this.menuBtn.TabIndex = 6;
-            this.menuBtn.Text = "MENU";
-            this.menuBtn.Click += new System.EventHandler(this.menuBtn_Click);
+            this.pauseMenu.Dock = System.Windows.Forms.DockStyle.Fill;
+            this.pauseMenu.Location = new System.Drawing.Point(0, 0);
+            this.pauseMenu.Name = "pauseMenu";
+            this.pauseMenu.Size = new System.Drawing.Size(1280, 720);
+            this.pauseMenu.TabIndex = 4;
+            this.pauseMenu.Visible = false;
             //
             // chipTray
             //
@@ -509,7 +465,6 @@
             this.modeSelectionPanel.ResumeLayout(false);
             this.gamePanel.ResumeLayout(false);
             this.statusPanel.ResumeLayout(false);
-            this.settingsPanel.ResumeLayout(false);
             this.actionBtnPanel.ResumeLayout(false);
             this.chipTray.ResumeLayout(false);
             this.ResumeLayout(false);
@@ -535,10 +490,6 @@
         private Blackjack_course.PixelLabel gameStateLabel;
         private Blackjack_course.PixelLabel shoeLabel;
         private Blackjack_course.SeatView dealerSeat;
-        private Blackjack_course.PixelPanel settingsPanel;
-        private Blackjack_course.PixelStepper playersStepper;
-        private Blackjack_course.PixelStepper decksStepper;
-        private Blackjack_course.PixelButton NewGameBtn;
         private Blackjack_course.SeatView player1Seat;
         private Blackjack_course.SeatView player2Seat;
         private Blackjack_course.SeatView player3Seat;
@@ -547,9 +498,9 @@
         private Blackjack_course.PixelButton dealBtn;
         private Blackjack_course.PixelButton dealerHitBtn;
         private Blackjack_course.PixelButton standBtn;
-        private Blackjack_course.PixelButton newRoundBtn;
-        private Blackjack_course.PixelButton howToPlaybtn2;
-        private Blackjack_course.PixelButton menuBtn;
+        private Blackjack_course.PixelMeter roundMeter;
+        private Blackjack_course.PixelButton pauseBtn;
+        private Blackjack_course.PauseMenu pauseMenu;
         private Blackjack_course.PixelPanel chipTray;
         private Blackjack_course.PixelLabel chipTrayLabel;
         private Blackjack_course.ChipButton chip1Btn;

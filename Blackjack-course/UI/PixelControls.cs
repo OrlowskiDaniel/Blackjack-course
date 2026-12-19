@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
@@ -34,13 +34,16 @@ namespace Blackjack_course
         }
     }
 
-    // chunky coloured button with a drop shadow that "presses down" when clicked
+    // chunky coloured button: bevelled face on a dark "side" that lifts on hover and
+    // sinks when pressed; an optional key hint (e.g. "H", "ESC") sits in a little keycap
     public class PixelButton : PixelControl
     {
         private bool hover;
         private bool pressed;
         private Color faceColor = Pal.Blue;
         private float fontSize = 16f;
+        private string hint = "";
+        private bool menuIcon;
 
         public PixelButton()
         {
@@ -62,29 +65,88 @@ namespace Blackjack_course
             set { fontSize = value; Invalidate(); }
         }
 
+        // keyboard shortcut shown in the bottom-right corner of the button
+        [Category("Appearance"), DefaultValue("")]
+        public string Hint
+        {
+            get => hint;
+            set { hint = value ?? ""; Invalidate(); }
+        }
+
+        // draws a three-bar "menu" icon to the left of the text
+        [Category("Appearance"), DefaultValue(false)]
+        public bool MenuIcon
+        {
+            get => menuIcon;
+            set { menuIcon = value; Invalidate(); }
+        }
+
         protected override void PaintPixel(Graphics g)
         {
-            const int depth = 4;
-            int press = pressed && Enabled ? depth : 0;
-            var face = new Rectangle(0, press, Width - 1, Height - depth - 1);
+            const int depth = 6;
+            // face offset from the top: 2 when hovered (lifted), depth when pressed (sunk)
+            int lift = !Enabled ? depth - 2 : pressed ? depth : hover ? 0 : 2;
+            var face = new Rectangle(0, lift, Width - 1, Height - depth - 1);
 
-            Color baseColor = Enabled ? faceColor : Pal.Gray;
-            if (Enabled && hover && !pressed) baseColor = PixelAssets.Lighten(baseColor, 0.15f);
+            Color baseColor = Enabled ? faceColor : Desaturate(faceColor);
+            if (Enabled && hover && !pressed) baseColor = PixelAssets.Lighten(baseColor, 0.12f);
 
-            // shadow / "side" of the button
-            if (press == 0)
-                PixelAssets.FillNotched(g, PixelAssets.Darken(baseColor, 0.55f),
-                    new Rectangle(0, depth, Width - 1, Height - depth - 1));
+            // dark side of the button underneath the face
+            var side = new Rectangle(0, depth, Width - 1, Height - depth - 1);
+            PixelAssets.FillNotched(g, Pal.Ink, side);
+            PixelAssets.FillNotched(g, PixelAssets.Darken(baseColor, 0.5f), Rectangle.Inflate(side, -2, -2));
 
+            // face: ink outline, colour, light top band and dark bottom band
             PixelAssets.FillNotched(g, Pal.Ink, face);
             var inner = Rectangle.Inflate(face, -2, -2);
             PixelAssets.FillNotched(g, baseColor, inner);
-            // top highlight line
-            using (var hi = new SolidBrush(PixelAssets.Lighten(baseColor, 0.25f)))
+            using (var hi = new SolidBrush(PixelAssets.Lighten(baseColor, 0.3f)))
                 g.FillRectangle(hi, inner.X + 4, inner.Y + 2, inner.Width - 8, 2);
+            using (var lo = new SolidBrush(PixelAssets.Darken(baseColor, 0.18f)))
+                g.FillRectangle(lo, inner.X + 2, inner.Bottom - 4, inner.Width - 4, 2);
 
-            Color textColor = Enabled ? Color.White : Pal.Muted;
-            PixelAssets.DrawText(g, Text, PixelAssets.Font(fontSize), textColor, face);
+            Color textColor = Enabled ? Color.White : Color.FromArgb(200, 210, 205, 225);
+            Font font = PixelAssets.Font(fontSize);
+            var textRect = face;
+
+            if (menuIcon)
+            {
+                // icon + text, centred together
+                int textW = string.IsNullOrEmpty(Text) ? 0
+                    : (int)g.MeasureString(Text, font, int.MaxValue, StringFormat.GenericTypographic).Width + 10;
+                int iconW = 20, total = iconW + textW;
+                int ix = face.X + (face.Width - total) / 2, iy = face.Y + face.Height / 2 - 8;
+                using (var shadow = new SolidBrush(Pal.Shadow))
+                using (var bar = new SolidBrush(textColor))
+                    for (int i = 0; i < 3; i++)
+                    {
+                        g.FillRectangle(shadow, ix + 2, iy + i * 6 + 2, iconW, 4);
+                        g.FillRectangle(bar, ix, iy + i * 6, iconW, 4);
+                    }
+                textRect = new Rectangle(ix + iconW + 10, face.Y, textW, face.Height);
+                PixelAssets.DrawText(g, Text, font, textColor, textRect, StringAlignment.Near);
+            }
+            else
+            {
+                PixelAssets.DrawText(g, Text, font, textColor, textRect);
+            }
+
+            if (hint.Length > 0 && Enabled)
+            {
+                Font hintFont = PixelAssets.Font(12f);
+                int hw = (int)g.MeasureString(hint, hintFont, int.MaxValue, StringFormat.GenericTypographic).Width + 10;
+                var cap = new Rectangle(inner.Right - hw - 4, inner.Bottom - 22, hw, 18);
+                PixelAssets.FillNotched(g, Color.FromArgb(150, Pal.Ink), cap, 2);
+                PixelAssets.DrawText(g, hint, hintFont, Color.FromArgb(230, Pal.Cream), cap,
+                    StringAlignment.Center, StringAlignment.Center, 0);
+            }
+        }
+
+        private static Color Desaturate(Color c)
+        {
+            int grey = (c.R * 30 + c.G * 59 + c.B * 11) / 100;
+            Color mixed = Color.FromArgb((c.R + grey * 2) / 3, (c.G + grey * 2) / 3, (c.B + grey * 2) / 3);
+            return PixelAssets.Darken(mixed, 0.35f);
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
@@ -92,6 +154,70 @@ namespace Blackjack_course
         protected override void OnMouseDown(MouseEventArgs e) { if (e.Button == MouseButtons.Left) { pressed = true; Invalidate(); } base.OnMouseDown(e); }
         protected override void OnMouseUp(MouseEventArgs e) { pressed = false; Invalidate(); base.OnMouseUp(e); }
         protected override void OnEnabledChanged(EventArgs e) { base.OnEnabledChanged(e); Cursor = Enabled ? Cursors.Hand : Cursors.Default; Invalidate(); }
+    }
+
+    // progress bar used for the "next round in..." / "dealing in..." countdowns;
+    // clicking it skips the wait
+    public class PixelMeter : PixelControl
+    {
+        private float progress;
+        private Color barColor = Pal.Gold;
+        private string hint = "";
+
+        public PixelMeter()
+        {
+            Size = new Size(300, 36);
+        }
+
+        // 0..1, how much of the bar is filled
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public float Progress
+        {
+            get => progress;
+            set { progress = Math.Max(0f, Math.Min(1f, value)); Invalidate(); }
+        }
+
+        [Category("Appearance")]
+        public Color BarColor
+        {
+            get => barColor;
+            set { barColor = value; Invalidate(); }
+        }
+
+        [Category("Appearance"), DefaultValue("")]
+        public string Hint
+        {
+            get => hint;
+            set { hint = value ?? ""; Invalidate(); }
+        }
+
+        protected override void PaintPixel(Graphics g)
+        {
+            var outer = new Rectangle(0, 0, Width - 1, Height - 1);
+            PixelAssets.FillNotched(g, Pal.Ink, outer);
+            var inner = Rectangle.Inflate(outer, -3, -3);
+            PixelAssets.FillNotched(g, Color.FromArgb(255, 36, 31, 52), inner, 2);
+
+            int fill = (int)(inner.Width * progress);
+            if (fill > 0)
+            {
+                var bar = new Rectangle(inner.X, inner.Y, fill, inner.Height);
+                using (var b = new SolidBrush(PixelAssets.Darken(barColor, 0.25f))) g.FillRectangle(b, bar);
+                using (var hi = new SolidBrush(PixelAssets.Darken(barColor, 0.05f)))
+                    g.FillRectangle(hi, bar.X, bar.Y, bar.Width, 4);
+            }
+
+            PixelAssets.DrawText(g, Text, PixelAssets.Font(14f), Pal.Cream, inner);
+
+            if (hint.Length > 0)
+            {
+                Font hintFont = PixelAssets.Font(12f);
+                int hw = (int)g.MeasureString(hint, hintFont, int.MaxValue, StringFormat.GenericTypographic).Width + 10;
+                var cap = new Rectangle(inner.Right - hw - 4, inner.Y + (inner.Height - 18) / 2, hw, 18);
+                PixelAssets.FillNotched(g, Pal.Ink, cap, 2);
+                PixelAssets.DrawText(g, hint, hintFont, Pal.Muted, cap, StringAlignment.Center, StringAlignment.Center, 0);
+            }
+        }
     }
 
     // text label drawn with the pixel font and a hard shadow

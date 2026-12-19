@@ -33,7 +33,9 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Configurable shoe - choose between 1 and 8 decks
 - Configurable player count in Dealer Training - 1 to 3 players at the table
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
-- How to Play reference - in-app image guide accessible from both the menu and the game screen
+- How to Play reference - in-app image guide accessible from the main menu and the pause menu
+- Pause menu - MENU button in the top-right corner or ESC: resume, rules, table settings, new game (asks before resetting your run), main menu, quit
+- Keyboard shortcuts - H hit, S stand, SPACE deal / skip the countdown, ESC menu
 - Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
 - Chip betting in Solo Blackjack - click $1 / $5 / $25 / $100 / $500 chips to build your bet, bets show as chip stacks on the table
@@ -56,7 +58,8 @@ Blackjack-course/
 │   └── Table.cs
 ├── UI/
 │   ├── PixelAssets.cs (asset loading, palette, drawing helpers)
-│   ├── PixelControls.cs (pixel buttons, panels, labels, steppers, chips, log)
+│   ├── PixelControls.cs (pixel buttons, panels, labels, steppers, countdown bar, chips, log)
+│   ├── PauseMenu.cs (in-game menu overlay and "are you sure?" box)
 │   └── SeatView.cs (a seat: cards, hand value, bet chips, result badge)
 ├── Properties/ (application settings and embedded resources)
 ├── Resources/
@@ -89,9 +92,9 @@ Choose Dealer Training or Solo Blackjack from the Play menu.
 
 Dealer Training: players place fixed bets, the dealer deals two cards to everyone, automatic players follow basic strategy, then the user controls the dealer's hand with Hit or Stand.
 
-Solo Blackjack: the player places a fixed bet, receives two cards against the dealer, and chooses Hit or Stand. The dealer then hits below 17 and the round resolves automatically.
+Solo Blackjack: the player picks chips for a bet; a few seconds later the cards are dealt automatically (clicking more chips restarts the countdown). The player chooses Hit or Stand, the dealer then hits below 17 and the round resolves automatically. Running out of chips offers a new run.
 
-After either mode resolves, press New Round to continue.
+After either mode resolves, the next round starts automatically after a short countdown (press SPACE or click the bar to skip it). Deck and player settings are in the pause menu and apply when a new game starts.
 
 ## Card naming convention
 Card images must follow this exact format:

@@ -72,6 +72,9 @@
     <Compile Include="UI\PixelControls.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="UI\PauseMenu.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="UI\SeatView.cs">
       <SubType>Component</SubType>
     </Compile>
