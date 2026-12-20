@@ -12,11 +12,15 @@ namespace Blackjack_course
         private int playerCount = 3;
         private bool isSoloMode;
 
+        // run mode: solo blackjack split into stages and levels (null in the other modes)
+        private RunState run;
+        private bool IsRunMode => run != null;
+
         private readonly SeatView[] playerSeats;
         private readonly ChipButton[] chipButtons;
 
         // things that happen on their own after a short wait (shown in the countdown bar)
-        private enum AutoStep { None, NextRound, GameOver }
+        private enum AutoStep { None, NextRound, GameOver, LevelCleared }
         private const int TickMs = 50;
         private const int NextRoundDelayMs = 1800;
         private const int GameOverDelayMs = 1600;
@@ -58,6 +62,8 @@ namespace Blackjack_course
         {
             CancelAuto();
             pauseMenu.Close();
+            run = null;
+            tableBg.ClearTheme();
             gamePanel.Visible = false;
             modeSelectionPanel.Visible = false;
             logoView.Visible = true;
@@ -72,8 +78,8 @@ namespace Blackjack_course
             modeSelectionPanel.BringToFront();
         }
 
-        private void dealerModeButton_Click(object sender, EventArgs e) => StartGame(false);
         private void soloModeButton_Click(object sender, EventArgs e) => StartGame(true);
+        private void runModeButton_Click(object sender, EventArgs e) => StartGame(true, true);
         private void backButton_Click(object sender, EventArgs e) => ShowMenu();
         private void quitbtn_Click(object sender, EventArgs e) => Close();
         private void btnHowToPlay_Click(object sender, EventArgs e) => ShowHowToPlay();
@@ -87,9 +93,10 @@ namespace Blackjack_course
             }
         }
 
-        private void StartGame(bool soloMode)
+        private void StartGame(bool soloMode, bool runMode = false)
         {
             isSoloMode = soloMode;
+            run = runMode ? new RunState() : null;
             logoView.Visible = false;
             menuPanel.Visible = false;
             modeSelectionPanel.Visible = false;
@@ -103,7 +110,7 @@ namespace Blackjack_course
         // solo mode: one centred seat + chip tray; training mode: up to 3 seats, wide log
         private void LayoutForMode()
         {
-            modeLabel.Text = isSoloMode ? "SOLO BLACKJACK" : "DEALER TRAINING";
+            modeLabel.Text = IsRunMode ? "RUN MODE" : isSoloMode ? "SOLO BLACKJACK" : "DEALER TRAINING";
             player1Seat.Title = isSoloMode ? "YOU" : "PLAYER 1";
             player1Seat.Left = isSoloMode ? 438 : 16;
             chipTray.Visible = isSoloMode;
@@ -144,6 +151,14 @@ namespace Blackjack_course
             payoutAnimated = false;
             playerCount = Math.Max(1, pauseMenu.Players);
 
+            if (IsRunMode)
+            {
+                run = new RunState(); // new game = new run from stage 1
+                StartLevel();
+                return;
+            }
+            tableBg.ClearTheme();
+
             table = new Table(shoeSize, isSoloMode ? 1 : playerCount, isSoloMode);
 
             for (int i = 0; i < playerSeats.Length; i++)
@@ -155,6 +170,78 @@ namespace Blackjack_course
                 ? $"Solo game started with a {shoeSize}-deck shoe. Look at your first card, pick your chips and press Place Bet."
                 : $"New game - {playerCount} players, {shoeSize}-deck shoe. Press Deal.");
             RefreshTable();
+        }
+
+        // -- run mode: levels and stages ---------------------------
+
+        // builds a fresh table for the current level, with its rules, chips and background
+        private void StartLevel()
+        {
+            CancelAuto();
+            lastHandText = null;
+            payoutAnimated = false;
+            Level level = run.CurrentLevel;
+
+            table = new Table(shoeSize, 1, true, level.Rules, run.Chips);
+            table.SetSoloBet(table.SoloBet);
+            for (int i = 0; i < playerSeats.Length; i++)
+                playerSeats[i].Visible = i == 0;
+
+            Image background = level.BackgroundFile != null ? PixelAssets.Load(level.BackgroundFile) : null;
+            tableBg.SetTheme(background, level.Tint);
+
+            ClearCardDisplay();
+            logBox.Clear();
+            Log($"Stage {run.CurrentStage.Number} - {LevelTitle(level)}: win ${level.TargetProfit} in {level.HandLimit} hands." +
+                (level.Rules.WinMultiplier != 1f ? $" Wins pay x{level.Rules.WinMultiplier:0.#}." : ""));
+            if (level.IsSpecial) Log($"Special rule: {level.EffectLine1} {level.EffectLine2}");
+            RefreshTable();
+            ShowLevelIntro();
+        }
+
+        private string LevelTitle(Level level) =>
+            level.IsSpecial ? level.Name : $"LEVEL {run.LevelIndex + 1}";
+
+        private void ShowLevelIntro()
+        {
+            Level level = run.CurrentLevel;
+            string title = level.IsSpecial ? level.Name : $"STAGE {run.CurrentStage.Number} - LEVEL {run.LevelIndex + 1}";
+            string line1 = level.IsSpecial ? level.EffectLine1 : $"WIN ${level.TargetProfit} IN {level.HandLimit} HANDS.";
+            string line2 = level.IsSpecial ? level.EffectLine2 : $"WINS PAY X{level.Rules.WinMultiplier:0.#} THIS STAGE.";
+            OpenMessageOverTable(title, line1, line2, "START", "MAIN MENU",
+                () => pauseMenu.Close(), ShowMenu);
+        }
+
+        private void ShowLevelCleared()
+        {
+            Level level = run.CurrentLevel;
+            if (run.IsLastLevel)
+            {
+                OpenMessageOverTable("RUN COMPLETE!", $"YOU BEAT ALL {run.StageCount} STAGES.", $"FINAL CHIPS: ${run.Chips}",
+                    "NEW RUN", "MAIN MENU", () => { pauseMenu.Close(); StartNewGame(); }, ShowMenu);
+                return;
+            }
+
+            string title = level.IsSpecial ? $"STAGE {run.CurrentStage.Number} CLEARED" : "LEVEL CLEARED";
+            string line2 = level.IsSpecial ? "THE NEXT STAGE PAYS MORE, BUT WANTS MORE." : $"CHIPS: ${run.Chips}";
+            OpenMessageOverTable(title, $"YOU WON ${run.LevelProfit} IN {run.HandsPlayed} HANDS.", line2,
+                "NEXT LEVEL", "MAIN MENU",
+                () =>
+                {
+                    pauseMenu.Close();
+                    run.AdvanceLevel();
+                    StartLevel();
+                },
+                ShowMenu);
+        }
+
+        // message box over a fresh picture of the table (menu closed first so it is not in the picture)
+        private void OpenMessageOverTable(string title, string line1, string line2,
+            string yesText, string noText, Action yes, Action no)
+        {
+            pauseMenu.Close();
+            tableBg.Refresh();
+            pauseMenu.OpenMessage(TableSnapshot(), title, line1, line2, yesText, noText, yes, no);
         }
 
         // -- game button handlers ---------------------------------
@@ -211,9 +298,11 @@ namespace Blackjack_course
                 Log(table.NextMove(""));
 
             // money win/lose animation, started once when the round is paid out
+            LevelOutcome outcome = LevelOutcome.Playing;
             if (table.State == GameState.Done && !payoutAnimated)
             {
                 payoutAnimated = true;
+                if (IsRunMode) outcome = run.RecordHand(table.Players[0].Chips);
                 for (int i = 0; i < table.Players.Count && i < playerSeats.Length; i++)
                     playerSeats[i].PlayMoneyEffect(table.Players[i].LastNet, table.Players[i].Chips);
             }
@@ -222,7 +311,9 @@ namespace Blackjack_course
 
             if (table.State == GameState.Done)
             {
-                if (isSoloMode && table.Players[0].Chips <= 0)
+                if (outcome == LevelOutcome.Cleared)
+                    Schedule(AutoStep.LevelCleared, GameOverDelayMs);
+                else if (outcome == LevelOutcome.Failed || (isSoloMode && table.Players[0].Chips <= 0))
                     Schedule(AutoStep.GameOver, GameOverDelayMs);
                 else
                 {
@@ -244,7 +335,9 @@ namespace Blackjack_course
             {
                 // keep the last bet if it is still affordable
                 table.SetSoloBet(table.SoloBet);
-                Log($"Your first card: {table.Players[0].Hands[0].Total}. Dealer shows {table.Dealer.Hand.Total}. Place your bet.");
+                string yours = table.Rules.BlindFirstCard ? "face down" : table.Players[0].Hands[0].Total.ToString();
+                string dealers = table.Rules.HideDealerUpCard ? "nothing" : table.Dealer.Hand.Total.ToString();
+                Log($"Your first card: {yours}. Dealer shows {dealers}. Place your bet.");
             }
             RefreshTable();
         }
@@ -263,6 +356,18 @@ namespace Blackjack_course
 
         private void ShowGameOver()
         {
+            if (IsRunMode)
+            {
+                Level level = run.CurrentLevel;
+                bool broke = run.Chips <= 0;
+                OpenMessageOverTable(broke ? "OUT OF CHIPS" : "LEVEL FAILED",
+                    broke ? "YOU LOST ALL YOUR CHIPS." : $"YOU NEEDED ${level.TargetProfit}, YOU WON ${Math.Max(0, run.LevelProfit)}.",
+                    $"RUN ENDED AT STAGE {run.CurrentStage.Number}. TRY AGAIN?",
+                    "NEW RUN", "MAIN MENU",
+                    () => { pauseMenu.Close(); StartNewGame(); },
+                    ShowMenu);
+                return;
+            }
             pauseMenu.OpenMessage(TableSnapshot(), "OUT OF CHIPS",
                 "YOU LOST ALL YOUR CHIPS.", "START A NEW RUN?",
                 "NEW GAME", "MAIN MENU",
@@ -302,6 +407,7 @@ namespace Blackjack_course
             {
                 case AutoStep.NextRound: BeginNextRound(); break;
                 case AutoStep.GameOver: ShowGameOver(); break;
+                case AutoStep.LevelCleared: ShowLevelCleared(); break;
             }
             UpdateMeter();
         }
@@ -324,6 +430,8 @@ namespace Blackjack_course
             }
             else if (autoStep == AutoStep.GameOver)
                 SetMeter("ROUND OVER", 1f, Pal.Red);
+            else if (autoStep == AutoStep.LevelCleared)
+                SetMeter("LEVEL CLEARED!", 1f, Pal.Gold);
             else if (isSoloMode && table.State == GameState.Betting && lastHandText != null)
                 SetMeter("LAST HAND: " + lastHandText, 1f, lastHandColor);
             else
@@ -443,16 +551,35 @@ namespace Blackjack_course
             if (table == null) return;
             GameState state = table.State;
 
-            gameStateLabel.Text = "STATUS: " + StateText(state);
-            shoeLabel.Text = $"SHOE: {table.CardsLeft} CARDS";
+            if (IsRunMode)
+            {
+                // run mode: the status panel shows the level goal instead of the shoe
+                Level level = run.CurrentLevel;
+                // the bet on the table still counts as yours until the hand is decided
+                int profit = table.Players[0].Chips + table.Players[0].CurrentBet - run.ChipsAtLevelStart;
+                modeLabel.Text = $"STAGE {run.CurrentStage.Number} - {LevelTitle(level)}";
+                modeLabel.ForeColor = level.IsSpecial ? Pal.Red : Pal.Gold;
+                gameStateLabel.Text = $"GOAL: ${Math.Max(0, profit)} / ${level.TargetProfit}";
+                shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{level.Rules.WinMultiplier:0.#}";
+            }
+            else
+            {
+                modeLabel.ForeColor = Pal.Gold;
+                gameStateLabel.Text = "STATUS: " + StateText(state);
+                shoeLabel.Text = $"SHOE: {table.CardsLeft} CARDS";
+            }
 
             // dealer hole card stays face down while the solo player is deciding
             bool hideHoleCard = isSoloMode && state == GameState.PlayerTurns;
+            // special rules: cards that stay face down while you bet
+            bool hideDealerFirst = table.Rules.HideDealerUpCard && state == GameState.Betting;
+            bool hidePlayerFirst = table.Rules.BlindFirstCard && state == GameState.Betting;
             // last round's hands stay in the model until the next deal, so keep the felt empty while betting
             // (solo deals the first cards before betting, so those stay visible)
             bool emptyTable = state == GameState.Betting && !isSoloMode;
             Hand dealerHand = table.Dealer.Hand;
             if (emptyTable) dealerSeat.SetHand(NoCards, -1, "");
+            else if (hideDealerFirst) dealerSeat.SetHand(dealerHand.Cards, 0, dealerHand.Cards.Count > 0 ? "?" : "");
             else dealerSeat.SetHand(dealerHand.Cards, hideHoleCard ? 1 : -1,
                 hideHoleCard && dealerHand.Cards.Count > 0 ? "?" : ValueText(dealerHand));
             dealerSeat.Active = !isSoloMode && state == GameState.DealerTurn;
@@ -465,6 +592,7 @@ namespace Blackjack_course
                 Player p = table.Players[i];
                 Hand hand = p.Hands[0];
                 if (emptyTable) seat.SetHand(NoCards, -1, "");
+                else if (hidePlayerFirst) seat.SetHand(hand.Cards, 0, hand.Cards.Count > 0 ? "?" : "");
                 else seat.SetHand(hand.Cards, -1, ValueText(hand));
 
                 bool showPendingBet = isSoloMode && state == GameState.Betting;

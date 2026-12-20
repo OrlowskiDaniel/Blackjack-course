@@ -36,8 +36,8 @@
             this.quitbtn = new Blackjack_course.PixelButton();
             this.modeSelectionPanel = new Blackjack_course.PixelPanel();
             this.modeTitle = new Blackjack_course.PixelLabel();
-            this.dealerModeButton = new Blackjack_course.PixelButton();
             this.soloModeButton = new Blackjack_course.PixelButton();
+            this.runModeButton = new Blackjack_course.PixelButton();
             this.backButton = new Blackjack_course.PixelButton();
             this.gamePanel = new System.Windows.Forms.Panel();
             this.statusPanel = new Blackjack_course.PixelPanel();
@@ -139,12 +139,12 @@
             // modeSelectionPanel
             //
             this.modeSelectionPanel.Controls.Add(this.modeTitle);
-            this.modeSelectionPanel.Controls.Add(this.dealerModeButton);
             this.modeSelectionPanel.Controls.Add(this.soloModeButton);
+            this.modeSelectionPanel.Controls.Add(this.runModeButton);
             this.modeSelectionPanel.Controls.Add(this.backButton);
-            this.modeSelectionPanel.Location = new System.Drawing.Point(420, 370);
+            this.modeSelectionPanel.Location = new System.Drawing.Point(420, 380);
             this.modeSelectionPanel.Name = "modeSelectionPanel";
-            this.modeSelectionPanel.Size = new System.Drawing.Size(440, 300);
+            this.modeSelectionPanel.Size = new System.Drawing.Size(440, 266);
             this.modeSelectionPanel.TabIndex = 2;
             this.modeSelectionPanel.Visible = false;
             //
@@ -158,32 +158,32 @@
             this.modeTitle.Text = "CHOOSE A GAME MODE";
             this.modeTitle.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             //
-            // dealerModeButton
-            //
-            this.dealerModeButton.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(61)))), ((int)(((byte)(111)))), ((int)(((byte)(214)))));
-            this.dealerModeButton.FontPixelSize = 20F;
-            this.dealerModeButton.Location = new System.Drawing.Point(40, 70);
-            this.dealerModeButton.Name = "dealerModeButton";
-            this.dealerModeButton.Size = new System.Drawing.Size(360, 64);
-            this.dealerModeButton.TabIndex = 1;
-            this.dealerModeButton.Text = "DEALER TRAINING";
-            this.dealerModeButton.Click += new System.EventHandler(this.dealerModeButton_Click);
-            //
             // soloModeButton
             //
             this.soloModeButton.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(154)))), ((int)(((byte)(110)))));
             this.soloModeButton.FontPixelSize = 20F;
-            this.soloModeButton.Location = new System.Drawing.Point(40, 146);
+            this.soloModeButton.Location = new System.Drawing.Point(40, 66);
             this.soloModeButton.Name = "soloModeButton";
-            this.soloModeButton.Size = new System.Drawing.Size(360, 64);
-            this.soloModeButton.TabIndex = 2;
+            this.soloModeButton.Size = new System.Drawing.Size(360, 56);
+            this.soloModeButton.TabIndex = 1;
             this.soloModeButton.Text = "SOLO BLACKJACK";
             this.soloModeButton.Click += new System.EventHandler(this.soloModeButton_Click);
+            //
+            // runModeButton
+            //
+            this.runModeButton.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(138)))), ((int)(((byte)(79)))), ((int)(((byte)(209)))));
+            this.runModeButton.FontPixelSize = 20F;
+            this.runModeButton.Location = new System.Drawing.Point(40, 130);
+            this.runModeButton.Name = "runModeButton";
+            this.runModeButton.Size = new System.Drawing.Size(360, 56);
+            this.runModeButton.TabIndex = 2;
+            this.runModeButton.Text = "RUN MODE";
+            this.runModeButton.Click += new System.EventHandler(this.runModeButton_Click);
             //
             // backButton
             //
             this.backButton.FaceColor = System.Drawing.Color.FromArgb(((int)(((byte)(227)))), ((int)(((byte)(59)))), ((int)(((byte)(59)))));
-            this.backButton.Location = new System.Drawing.Point(40, 226);
+            this.backButton.Location = new System.Drawing.Point(40, 198);
             this.backButton.Name = "backButton";
             this.backButton.Size = new System.Drawing.Size(140, 48);
             this.backButton.TabIndex = 3;
@@ -495,7 +495,7 @@
         private Blackjack_course.PixelButton quitbtn;
         private Blackjack_course.PixelPanel modeSelectionPanel;
         private Blackjack_course.PixelLabel modeTitle;
-        private Blackjack_course.PixelButton dealerModeButton;
+        private Blackjack_course.PixelButton runModeButton;
         private Blackjack_course.PixelButton soloModeButton;
         private Blackjack_course.PixelButton backButton;
         private System.Windows.Forms.Panel gamePanel;

@@ -68,6 +68,11 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Models\Shoe.cs" />
     <Compile Include="Models\Table.cs" />
+    <Compile Include="Progression\Level.cs" />
+    <Compile Include="Progression\RunState.cs" />
+    <Compile Include="Progression\Stage.cs" />
+    <Compile Include="Progression\StageCatalog.cs" />
+    <Compile Include="Progression\TableRules.cs" />
     <Compile Include="UI\PixelAssets.cs" />
     <Compile Include="UI\PixelControls.cs">
       <SubType>Component</SubType>
@@ -289,6 +294,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\chips\chip_500.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\backgrounds\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\ui\table_bg.png">
