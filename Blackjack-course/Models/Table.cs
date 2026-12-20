@@ -29,6 +29,7 @@ namespace Blackjack_course
         public int ActivePlayerIndex => activePlayerIndex;
         public bool IsSoloMode { get; private set; }
         public int CardsLeft => shoe.CardsLeft;
+        public TableRules Rules { get; private set; }
 
         private int DefaultBet = 50;
 
@@ -42,9 +43,11 @@ namespace Blackjack_course
             SoloBet = Math.Max(0, Math.Min(amount, max));
         }
 
-        public Table(int shoeSize, int amountOfPlayers, bool isSoloMode = false)
+        public Table(int shoeSize, int amountOfPlayers, bool isSoloMode = false,
+            TableRules rules = null, int startingChips = 500)
         {
             IsSoloMode = isSoloMode;
+            Rules = rules ?? TableRules.Default;
             if (IsSoloMode) amountOfPlayers = 1;
             shoe = new Shoe(shoeSize);
             shoe.Shuffle();
@@ -52,7 +55,7 @@ namespace Blackjack_course
             players = new List<Player>();
 
             for (int i = 0; i < amountOfPlayers; i++)
-                players.Add(new Player(500)); // 500$ for each player
+                players.Add(new Player(startingChips)); // 500$ for each player by default
 
             State = GameState.Betting;
             if (IsSoloMode) DealFirstCards();
@@ -188,7 +191,7 @@ namespace Blackjack_course
         private string PlayDealerAndResolve()
         {
             string log = "Dealer turn:";
-            while (dealer.Hand.Total < 17 && !dealer.Hand.IsBust)
+            while (dealer.Hand.Total < Rules.DealerStandsOn && !dealer.Hand.IsBust)
             {
                 Card card = dealer.Deal(shoe);
                 dealer.Hit(card);
@@ -243,9 +246,16 @@ namespace Blackjack_course
                 }
                 else if (dealerBust || playerTotal > dealerTotal)
                 {
-                    p.ResolveBet(2);   // win: get back 2× (profit + original stake)
+                    // win: stake back + profit, profit scaled by the stage multiplier
+                    p.ResolveBet(1f + Rules.WinMultiplier);
                     p.LastResult = RoundResult.Win;
                     log += $"Player wins ({playerTotal} vs {dealerTotal}). Chips: {p.Chips}\n";
+                }
+                else if (playerTotal == dealerTotal && Rules.PushLoses)
+                {
+                    p.ResolveBet(0);   // special rule: a tie goes to the house
+                    p.LastResult = RoundResult.Lose;
+                    log += $"Tie ({playerTotal}) counts as a loss. Chips: {p.Chips}\n";
                 }
                 else if (playerTotal == dealerTotal)
                 {
