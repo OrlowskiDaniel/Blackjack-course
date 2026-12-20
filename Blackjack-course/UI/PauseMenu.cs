@@ -19,7 +19,6 @@ namespace Blackjack_course
         private readonly PixelButton mainMenuBtn = new PixelButton();
         private readonly PixelButton quitBtn = new PixelButton();
         private readonly PixelLabel settingsLabel = new PixelLabel();
-        private readonly PixelStepper decksStepper = new PixelStepper();
         private readonly PixelStepper playersStepper = new PixelStepper();
         private readonly PixelLabel settingsNote = new PixelLabel();
 
@@ -54,7 +53,6 @@ namespace Blackjack_course
             Controls.Add(confirmCard);
         }
 
-        public int Decks { get => decksStepper.Value; set => decksStepper.Value = value; }
         public int Players { get => playersStepper.Value; set => playersStepper.Value = value; }
 
         public bool IsOpen => Visible;
@@ -64,7 +62,7 @@ namespace Blackjack_course
         private void BuildMenuCard()
         {
             menuCard.AccentColor = Pal.Gold;
-            menuCard.Size = new Size(440, 510);
+            menuCard.Size = new Size(440, 466);
 
             Setup(menuTitle, "PAUSED", 32f, new Rectangle(20, 18, 400, 44), Pal.Gold, ContentAlignment.MiddleCenter);
             SetupButton(resumeBtn, "RESUME", Pal.Green, new Rectangle(40, 76, 360, 60), 20f, "ESC");
@@ -72,23 +70,19 @@ namespace Blackjack_course
             SetupButton(newGameBtn, "NEW GAME", Pal.Orange, new Rectangle(225, 146, 175, 52), 16f, "");
 
             Setup(settingsLabel, "TABLE SETTINGS", 14f, new Rectangle(40, 214, 360, 24), Pal.Muted, ContentAlignment.MiddleLeft);
-            decksStepper.Text = "DECKS";
-            decksStepper.Maximum = 8;
-            decksStepper.Value = 8;
-            decksStepper.Bounds = new Rectangle(40, 244, 360, 36);
             playersStepper.Text = "PLAYERS";
             playersStepper.Maximum = 3;
             playersStepper.Value = 3;
-            playersStepper.Bounds = new Rectangle(40, 288, 360, 36);
-            Setup(settingsNote, "APPLIED WHEN YOU START A NEW GAME", 12f, new Rectangle(40, 330, 360, 20), Pal.Muted, ContentAlignment.MiddleLeft);
+            playersStepper.Bounds = new Rectangle(40, 244, 360, 36);
+            Setup(settingsNote, "APPLIED WHEN YOU START A NEW GAME", 12f, new Rectangle(40, 286, 360, 20), Pal.Muted, ContentAlignment.MiddleLeft);
 
-            SetupButton(mainMenuBtn, "MAIN MENU", Pal.Blue, new Rectangle(40, 372, 360, 52), 16f, "");
-            SetupButton(quitBtn, "QUIT GAME", Pal.Red, new Rectangle(40, 434, 360, 52), 16f, "");
+            SetupButton(mainMenuBtn, "MAIN MENU", Pal.Blue, new Rectangle(40, 328, 360, 52), 16f, "");
+            SetupButton(quitBtn, "QUIT GAME", Pal.Red, new Rectangle(40, 390, 360, 52), 16f, "");
 
             menuCard.Controls.AddRange(new Control[]
             {
                 menuTitle, resumeBtn, rulesBtn, newGameBtn, settingsLabel,
-                decksStepper, playersStepper, settingsNote, mainMenuBtn, quitBtn
+                playersStepper, settingsNote, mainMenuBtn, quitBtn
             });
 
             resumeBtn.Click += (s, e) => ResumeRequested?.Invoke(this, EventArgs.Empty);
@@ -148,13 +142,14 @@ namespace Blackjack_course
         public void Open(Bitmap snapshot, bool showPlayersStepper)
         {
             SetBackdrop(snapshot);
+            // solo mode has no table settings, so hide that whole section
+            settingsLabel.Visible = showPlayersStepper;
             playersStepper.Visible = showPlayersStepper;
-            // close the gap when the players setting is hidden (solo mode)
-            int shift = showPlayersStepper ? 0 : 44;
-            settingsNote.Top = 330 - shift;
-            mainMenuBtn.Top = 372 - shift;
-            quitBtn.Top = 434 - shift;
-            menuCard.Height = 510 - shift;
+            settingsNote.Visible = showPlayersStepper;
+            int shift = showPlayersStepper ? 0 : 114;
+            mainMenuBtn.Top = 328 - shift;
+            quitBtn.Top = 390 - shift;
+            menuCard.Height = 466 - shift;
             ShowMenuPage();
             Visible = true;
             BringToFront();

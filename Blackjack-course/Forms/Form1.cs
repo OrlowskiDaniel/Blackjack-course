@@ -8,7 +8,7 @@ namespace Blackjack_course
     public partial class Form1 : Form
     {
         private Table table;
-        private int shoeSize = 8;
+        private readonly int shoeSize = 8; // fixed for now, may become an item later
         private int playerCount = 3;
         private bool isSoloMode;
 
@@ -142,7 +142,6 @@ namespace Blackjack_course
             CancelAuto();
             lastHandText = null;
             payoutAnimated = false;
-            shoeSize = Math.Max(1, pauseMenu.Decks);
             playerCount = Math.Max(1, pauseMenu.Players);
 
             table = new Table(shoeSize, isSoloMode ? 1 : playerCount, isSoloMode);
