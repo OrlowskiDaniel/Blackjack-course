@@ -313,20 +313,38 @@ namespace Blackjack_course
             BackColor = Color.FromArgb(15, 46, 37);
         }
 
+        private Image customImage;
+        private Color tint = Color.Transparent;
+
+        // special levels: their own background image (if it exists) or a colour over the normal felt
+        public void SetTheme(Image image, Color overlay)
+        {
+            customImage = image;
+            tint = overlay;
+            Invalidate(true);
+        }
+
+        public void ClearTheme() => SetTheme(null, Color.Transparent);
+
         protected override void OnPaintBackground(PaintEventArgs e)
         {
             var g = e.Graphics;
-            Image bg = DesignMode ? null : PixelAssets.TableBackground;
+            Image bg = DesignMode ? null : (customImage ?? PixelAssets.TableBackground);
             if (bg == null)
             {
                 using (var brush = new SolidBrush(BackColor)) g.FillRectangle(brush, ClientRectangle);
-                return;
             }
-            PixelAssets.PreparePixelGraphics(g);
-            // cover the whole panel with an integer scale, centred
-            int scale = Math.Max(1, (int)Math.Ceiling(Math.Max((double)Width / bg.Width, (double)Height / bg.Height)));
-            int w = bg.Width * scale, h = bg.Height * scale;
-            g.DrawImage(bg, new Rectangle((Width - w) / 2, (Height - h) / 2, w, h));
+            else
+            {
+                PixelAssets.PreparePixelGraphics(g);
+                // cover the whole panel with an integer scale, centred
+                int scale = Math.Max(1, (int)Math.Ceiling(Math.Max((double)Width / bg.Width, (double)Height / bg.Height)));
+                int w = bg.Width * scale, h = bg.Height * scale;
+                g.DrawImage(bg, new Rectangle((Width - w) / 2, (Height - h) / 2, w, h));
+            }
+            // the tint only colours the default felt, a custom image is shown as it is
+            if (customImage == null && tint.A > 0)
+                using (var brush = new SolidBrush(tint)) g.FillRectangle(brush, ClientRectangle);
         }
     }
 
