@@ -69,7 +69,9 @@
     <Compile Include="Models\Shoe.cs" />
     <Compile Include="Models\Table.cs" />
     <Compile Include="Progression\Level.cs" />
+    <Compile Include="Progression\LevelReward.cs" />
     <Compile Include="Progression\RunState.cs" />
+    <Compile Include="Progression\Shop.cs" />
     <Compile Include="Progression\Stage.cs" />
     <Compile Include="Progression\StageCatalog.cs" />
     <Compile Include="Progression\TableRules.cs" />
@@ -78,6 +80,9 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="UI\PauseMenu.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\ShopScreen.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="UI\SeatView.cs">

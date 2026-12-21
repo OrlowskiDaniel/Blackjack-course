@@ -16,6 +16,14 @@ namespace Blackjack_course
         private RunState run;
         private bool IsRunMode => run != null;
 
+        // run mode: shop between levels and the coin counter under the status panel
+        private readonly ShopScreen shopScreen = new ShopScreen { Dock = DockStyle.Fill };
+        private readonly PixelPanel coinsPanel = new PixelPanel { AccentColor = Pal.Gold, Bounds = new Rectangle(16, 156, 340, 52) };
+        private readonly PixelLabel coinsLabel = new PixelLabel
+        {
+            Bounds = new Rectangle(16, 10, 310, 32), FontPixelSize = 16f, ForeColor = Pal.Gold
+        };
+
         private readonly SeatView[] playerSeats;
         private readonly ChipButton[] chipButtons;
 
@@ -53,6 +61,17 @@ namespace Blackjack_course
             pauseMenu.MainMenuRequested += (s, e) => ShowMenu();
             pauseMenu.QuitRequested += (s, e) => Close();
 
+            coinsPanel.Controls.Add(coinsLabel);
+            gamePanel.Controls.Add(coinsPanel);
+            tableBg.Controls.Add(shopScreen);
+            shopScreen.ContinueRequested += (s, e) =>
+            {
+                shopScreen.Close();
+                run.AdvanceLevel();
+                StartLevel();
+            };
+            shopScreen.Purchased += (s, e) => RefreshTable();
+
             ShowMenu();
         }
 
@@ -62,6 +81,7 @@ namespace Blackjack_course
         {
             CancelAuto();
             pauseMenu.Close();
+            shopScreen.Close();
             run = null;
             tableBg.ClearTheme();
             gamePanel.Visible = false;
@@ -114,6 +134,7 @@ namespace Blackjack_course
             player1Seat.Title = isSoloMode ? "YOU" : "PLAYER 1";
             player1Seat.Left = isSoloMode ? 438 : 16;
             chipTray.Visible = isSoloMode;
+            coinsPanel.Visible = IsRunMode;
             controlLabel.Text = isSoloMode ? "YOUR MOVE" : "DEALER CONTROLS";
 
             // solo: dealing is automatic, so only two big HIT / STAND buttons
@@ -178,6 +199,7 @@ namespace Blackjack_course
         private void StartLevel()
         {
             CancelAuto();
+            shopScreen.Close();
             lastHandText = null;
             payoutAnimated = false;
             Level level = run.CurrentLevel;
@@ -215,24 +237,24 @@ namespace Blackjack_course
         private void ShowLevelCleared()
         {
             Level level = run.CurrentLevel;
+            run.ClaimLevelReward();
+            RefreshTable();
             if (run.IsLastLevel)
             {
-                OpenMessageOverTable("RUN COMPLETE!", $"YOU BEAT ALL {run.StageCount} STAGES.", $"FINAL CHIPS: ${run.Chips}",
+                OpenMessageOverTable("RUN COMPLETE!", $"YOU BEAT ALL {run.StageCount} STAGES.",
+                    $"FINAL CHIPS: ${run.Chips}   COINS: {run.Coins}",
                     "NEW RUN", "MAIN MENU", () => { pauseMenu.Close(); StartNewGame(); }, ShowMenu);
                 return;
             }
 
-            string title = level.IsSpecial ? $"STAGE {run.CurrentStage.Number} CLEARED" : "LEVEL CLEARED";
-            string line2 = level.IsSpecial ? "THE NEXT STAGE PAYS MORE, BUT WANTS MORE." : $"CHIPS: ${run.Chips}";
-            OpenMessageOverTable(title, $"YOU WON ${run.LevelProfit} IN {run.HandsPlayed} HANDS.", line2,
-                "NEXT LEVEL", "MAIN MENU",
-                () =>
-                {
-                    pauseMenu.Close();
-                    run.AdvanceLevel();
-                    StartLevel();
-                },
-                ShowMenu);
+            // after every cleared level: coins for the win, then the shop
+            string title = level.IsSpecial ? $"STAGE {run.CurrentStage.Number} CLEARED!" : "LEVEL CLEARED!";
+            string subtitle = $"YOU WON ${run.LevelProfit} IN {run.HandsPlayed} HANDS (GOAL ${level.TargetProfit}).   CHIPS: ${run.Chips}";
+            if (level.IsSpecial) subtitle += "   THE NEXT STAGE PAYS MORE, BUT WANTS MORE.";
+            string next = level.IsSpecial ? "NEXT STAGE" : "NEXT LEVEL";
+            pauseMenu.Close();
+            tableBg.Refresh();
+            shopScreen.Open(TableSnapshot(), run, title, subtitle, next);
         }
 
         // message box over a fresh picture of the table (menu closed first so it is not in the picture)
@@ -498,6 +520,13 @@ namespace Blackjack_course
                 if (keyData == Keys.Escape) { pauseMenu.Back(); return true; }
                 if (keyData == Keys.Enter) { pauseMenu.Accept(); return true; }
             }
+            else if (shopScreen.IsOpen)
+            {
+                if (keyData == Keys.Enter || keyData == Keys.Space) { shopScreen.Accept(); return true; }
+                if (keyData == Keys.Escape) { OpenPauseMenu(); return true; }
+                if (keyData == Keys.R) { shopScreen.Reroll(); return true; }
+                return base.ProcessCmdKey(ref msg, keyData);
+            }
             else if (gamePanel.Visible && table != null)
             {
                 switch (keyData)
@@ -561,6 +590,7 @@ namespace Blackjack_course
                 modeLabel.ForeColor = level.IsSpecial ? Pal.Red : Pal.Gold;
                 gameStateLabel.Text = $"GOAL: ${Math.Max(0, profit)} / ${level.TargetProfit}";
                 shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{level.Rules.WinMultiplier:0.#}";
+                coinsLabel.Text = $"COINS: {run.Coins}   CLEAR: +{level.CoinReward}";
             }
             else
             {
