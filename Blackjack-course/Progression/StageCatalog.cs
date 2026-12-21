@@ -61,6 +61,10 @@ namespace Blackjack_course
             // the stage multiplier applies to every level of the stage
             foreach (Level level in stage.Levels)
                 level.Rules.WinMultiplier = multiplier;
+
+            // coins for clearing: normal levels 3, special levels 5, +1 for every stage after the first
+            foreach (Level level in stage.Levels)
+                level.CoinReward = (level.IsSpecial ? 5 : 3) + (number - 1);
             return stage;
         }
     }

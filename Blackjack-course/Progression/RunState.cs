@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Blackjack_course
 {
@@ -6,7 +7,7 @@ namespace Blackjack_course
 
     // keeps track of where the player is in a run: which stage and level,
     // how much money was won in this level and how many hands are left.
-    // Chips carry over from level to level.
+    // Chips carry over from level to level. Coins are the shop money, earned by clearing levels.
     public class RunState
     {
         private readonly List<Stage> stages;
@@ -16,6 +17,14 @@ namespace Blackjack_course
         public int Chips { get; private set; }
         public int ChipsAtLevelStart { get; private set; }
         public int HandsPlayed { get; private set; }
+        public int Coins { get; private set; }
+
+        // set when the current level is cleared: what it paid and what the shop sells after it
+        public LevelReward LastReward { get; private set; }
+        public List<ShopOffer> ShopOffers { get; private set; } = new List<ShopOffer>();
+        public int RerollsThisShop { get; private set; }
+        public int RerollCost => Shop.RerollBaseCost + RerollsThisShop;
+        public bool CanReroll => Coins >= RerollCost;
 
         public Stage CurrentStage => stages[StageIndex];
         public Level CurrentLevel => CurrentStage.Levels[LevelIndex];
@@ -42,6 +51,40 @@ namespace Blackjack_course
             return LevelOutcome.Playing;
         }
 
+        // pays the coins for the cleared level and stocks the shop. Only pays once per level.
+        public LevelReward ClaimLevelReward()
+        {
+            if (LastReward != null) return LastReward;
+            LastReward = Rewards.ForClearedLevel(CurrentLevel, LevelProfit);
+            Coins += LastReward.Total;
+            ShopOffers = Shop.RollOffers(CurrentStage);
+            RerollsThisShop = 0;
+            return LastReward;
+        }
+
+        public IEnumerable<ShopOffer> OffersIn(ShopSection section) => ShopOffers.Where(o => o.Section == section);
+
+        // pays for a reroll and replaces the rerollable shelf (the other shelves stay)
+        public bool Reroll()
+        {
+            if (!CanReroll) return false;
+            Coins -= RerollCost;
+            RerollsThisShop++;
+            ShopOffers.RemoveAll(o => o.Section == ShopSection.Items);
+            ShopOffers.AddRange(Shop.RollSection(ShopSection.Items, CurrentStage));
+            return true;
+        }
+
+        public bool CanBuy(ShopOffer offer) => offer != null && !offer.Sold && offer.Price <= Coins;
+
+        public bool Buy(ShopOffer offer)
+        {
+            if (!CanBuy(offer)) return false;
+            Coins -= offer.Price;
+            offer.Sold = true;
+            return true;
+        }
+
         // moves to the next level (and the next stage after a special level).
         // returns false when there is nothing left: the run is won.
         public bool AdvanceLevel()
@@ -61,6 +104,8 @@ namespace Blackjack_course
         {
             ChipsAtLevelStart = Chips;
             HandsPlayed = 0;
+            LastReward = null;
+            ShopOffers = new List<ShopOffer>();
         }
     }
 }

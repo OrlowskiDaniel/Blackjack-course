@@ -13,6 +13,9 @@ namespace Blackjack_course
         public int HandLimit { get; set; } = 6;
         public TableRules Rules { get; set; } = TableRules.Default;
 
+        // shop coins paid for clearing this level (overwin bonus comes on top)
+        public int CoinReward { get; set; } = 3;
+
         // short text shown before a special level starts (two lines fit the message box)
         public string EffectLine1 { get; set; } = "";
         public string EffectLine2 { get; set; } = "";
