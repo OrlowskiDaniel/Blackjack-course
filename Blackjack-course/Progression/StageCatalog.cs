@@ -13,16 +13,18 @@ namespace Blackjack_course
         {
             return new List<Stage>
             {
-                MakeStage(1, 1.0f, 150, 250, new Level
+                // stage 1 is the warm-up: small targets and extra hands to learn the rules
+                MakeStage(1, 1.0f, 50, 100, new Level
                 {
                     Name = "THE IRON RULE",
-                    TargetProfit = 300,
+                    TargetProfit = 200,
+                    HandLimit = 8,
                     Rules = new TableRules { PushLoses = true },
                     EffectLine1 = "PUSHES COUNT AS LOSSES.",
                     EffectLine2 = "A TIE WITH THE DEALER TAKES YOUR BET.",
                     BackgroundFile = "backgrounds/stage1_special.png",
                     Tint = Color.FromArgb(90, 150, 30, 30),
-                }),
+                }, hands1: 10, hands2: 8),
                 MakeStage(2, 1.5f, 300, 450, new Level
                 {
                     Name = "BLIND DEAL",
@@ -46,11 +48,13 @@ namespace Blackjack_course
             };
         }
 
-        private static Stage MakeStage(int number, float multiplier, int target1, int target2, Level special)
+        // hands1/hands2: how many hands the two normal levels allow (default 6)
+        private static Stage MakeStage(int number, float multiplier, int target1, int target2, Level special,
+                                       int hands1 = 6, int hands2 = 6)
         {
             var stage = new Stage { Number = number, Multiplier = multiplier };
-            stage.Levels.Add(new Level { Name = "LEVEL 1", TargetProfit = target1 });
-            stage.Levels.Add(new Level { Name = "LEVEL 2", TargetProfit = target2 });
+            stage.Levels.Add(new Level { Name = "LEVEL 1", TargetProfit = target1, HandLimit = hands1 });
+            stage.Levels.Add(new Level { Name = "LEVEL 2", TargetProfit = target2, HandLimit = hands2 });
             special.Kind = LevelKind.Special;
             stage.Levels.Add(special);
 
