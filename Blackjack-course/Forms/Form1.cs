@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace Blackjack_course
@@ -23,6 +24,11 @@ namespace Blackjack_course
         {
             Bounds = new Rectangle(16, 10, 310, 32), FontPixelSize = 16f, ForeColor = Pal.Gold
         };
+
+        // run mode: list of the special hand multipliers, left of the player's seat
+        private readonly PixelPanel specialsPanel = new PixelPanel { AccentColor = Pal.Purple, Bounds = new Rectangle(16, 216, 340, 272) };
+        private readonly List<PixelLabel> specialNames = new List<PixelLabel>();
+        private readonly List<PixelLabel> specialValues = new List<PixelLabel>();
 
         private readonly SeatView[] playerSeats;
         private readonly ChipButton[] chipButtons;
@@ -63,6 +69,7 @@ namespace Blackjack_course
 
             coinsPanel.Controls.Add(coinsLabel);
             gamePanel.Controls.Add(coinsPanel);
+            BuildSpecialsPanel();
             tableBg.Controls.Add(shopScreen);
             shopScreen.ContinueRequested += (s, e) =>
             {
@@ -135,6 +142,7 @@ namespace Blackjack_course
             player1Seat.Left = isSoloMode ? 438 : 16;
             chipTray.Visible = isSoloMode;
             coinsPanel.Visible = IsRunMode;
+            specialsPanel.Visible = IsRunMode;
             controlLabel.Text = isSoloMode ? "YOUR MOVE" : "DEALER CONTROLS";
 
             // solo: dealing is automatic, so only two big HIT / STAND buttons
@@ -204,7 +212,7 @@ namespace Blackjack_course
             payoutAnimated = false;
             Level level = run.CurrentLevel;
 
-            table = new Table(shoeSize, 1, true, level.Rules, run.Chips);
+            table = new Table(shoeSize, 1, true, level.Rules, run.Chips, run.Specials);
             table.SetSoloBet(table.SoloBet);
             for (int i = 0; i < playerSeats.Length; i++)
                 playerSeats[i].Visible = i == 0;
@@ -368,8 +376,8 @@ namespace Blackjack_course
         {
             switch (p.LastResult)
             {
-                case RoundResult.Win: lastHandText = $"WON ${p.LastNet}"; lastHandColor = Pal.Green; break;
-                case RoundResult.Push: lastHandText = "PUSH, BET RETURNED"; lastHandColor = Pal.Blue; break;
+                case RoundResult.Win: lastHandText = $"{WinName(p, "WON")} +${p.LastNet}"; lastHandColor = Pal.Green; break;
+                case RoundResult.Push: lastHandText = p.LastNet > 0 ? $"PUSH +${p.LastNet}" : "PUSH, BET RETURNED"; lastHandColor = Pal.Blue; break;
                 case RoundResult.Lose: lastHandText = $"LOST ${-p.LastNet}"; lastHandColor = Pal.Red; break;
                 case RoundResult.Bust: lastHandText = $"BUST, LOST ${-p.LastNet}"; lastHandColor = Pal.Red; break;
                 default: lastHandText = null; break;
@@ -591,6 +599,7 @@ namespace Blackjack_course
                 gameStateLabel.Text = $"GOAL: ${Math.Max(0, profit)} / ${level.TargetProfit}";
                 shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{level.Rules.WinMultiplier:0.#}";
                 coinsLabel.Text = $"COINS: {run.Coins}   CLEAR: +{level.CoinReward}";
+                RefreshSpecials();
             }
             else
             {
@@ -639,14 +648,59 @@ namespace Blackjack_course
             UpdateMeter();
         }
 
+        // -- special hand multipliers (run mode) ---------------------
+
+        private void BuildSpecialsPanel()
+        {
+            specialsPanel.Controls.Add(new PixelLabel
+            {
+                Text = "SPECIAL HANDS", FontPixelSize = 16f, ForeColor = Pal.Purple, Bounds = new Rectangle(16, 12, 310, 28)
+            });
+            int count = new SpecialHandStats().All.Count;
+            for (int i = 0; i < count; i++)
+            {
+                int y = 48 + i * 34;
+                var name = new PixelLabel { FontPixelSize = 14f, Bounds = new Rectangle(16, y, 200, 28) };
+                var value = new PixelLabel
+                {
+                    FontPixelSize = 14f, Bounds = new Rectangle(220, y, 104, 28), TextAlign = ContentAlignment.MiddleRight
+                };
+                specialNames.Add(name);
+                specialValues.Add(value);
+                specialsPanel.Controls.Add(name);
+                specialsPanel.Controls.Add(value);
+            }
+            gamePanel.Controls.Add(specialsPanel);
+        }
+
+        // shows the current values: buffed ones are green, the ones that just counted are gold
+        private void RefreshSpecials()
+        {
+            List<SpecialHandStat> scored = table.Players[0].LastSpecials;
+            for (int i = 0; i < specialNames.Count; i++)
+            {
+                SpecialHandStat stat = run.Specials.All[i];
+                bool disabled = stat.Kind == SpecialHand.Push && table.Rules.PushLoses;
+                bool active = table.State == GameState.Done && scored.Contains(stat);
+                specialNames[i].Text = stat.Name;
+                specialNames[i].ForeColor = active ? Pal.Gold : Pal.Cream;
+                specialValues[i].Text = disabled ? "LOSES" : $"X{stat.Multiplier:0.##}";
+                specialValues[i].ForeColor = disabled ? Pal.Red : active ? Pal.Gold : stat.Bonus > 0 ? Pal.Green : Pal.Cream;
+            }
+        }
+
+        // name of the best special hand of the last win, or the given text for a plain win
+        private static string WinName(Player p, string plain) =>
+            p.LastSpecials.Count == 0 ? plain : p.LastSpecials.OrderByDescending(s => s.Multiplier).First().Name;
+
         private static readonly Card[] NoCards = new Card[0];
 
         private static void ShowResultBadge(SeatView seat, Player p)
         {
             switch (p.LastResult)
             {
-                case RoundResult.Win: seat.SetBadge($"WIN +${p.LastNet}", Pal.Green); break;
-                case RoundResult.Push: seat.SetBadge("PUSH", Pal.Blue); break;
+                case RoundResult.Win: seat.SetBadge($"{WinName(p, "WIN")} +${p.LastNet}", p.LastSpecials.Count > 0 ? Pal.Purple : Pal.Green); break;
+                case RoundResult.Push: seat.SetBadge(p.LastNet > 0 ? $"PUSH +${p.LastNet}" : "PUSH", Pal.Blue); break;
                 case RoundResult.Lose: seat.SetBadge($"LOSE -${-p.LastNet}", Pal.Red); break;
                 case RoundResult.Bust: seat.SetBadge($"BUST -${-p.LastNet}", Pal.Red); break;
                 default: seat.SetBadge("", Pal.Green); break;
