@@ -19,6 +19,9 @@ namespace Blackjack_course
         public int HandsPlayed { get; private set; }
         public int Coins { get; private set; }
 
+        // special hand multipliers, kept for the whole run so buffs carry over between levels
+        public SpecialHandStats Specials { get; } = new SpecialHandStats();
+
         // set when the current level is cleared: what it paid and what the shop sells after it
         public LevelReward LastReward { get; private set; }
         public List<ShopOffer> ShopOffers { get; private set; } = new List<ShopOffer>();

@@ -72,6 +72,7 @@
     <Compile Include="Progression\LevelReward.cs" />
     <Compile Include="Progression\RunState.cs" />
     <Compile Include="Progression\Shop.cs" />
+    <Compile Include="Progression\SpecialHands.cs" />
     <Compile Include="Progression\Stage.cs" />
     <Compile Include="Progression\StageCatalog.cs" />
     <Compile Include="Progression\TableRules.cs" />

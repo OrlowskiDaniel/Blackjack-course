@@ -16,6 +16,8 @@ namespace Blackjack_course
         public bool AllowedPlay { get; set; }
         public int CurrentBet { get; private set; }
         public RoundResult LastResult { get; set; } = RoundResult.None;
+        // special hands that counted last round (blackjack, 21, push...), empty if none
+        public List<SpecialHandStat> LastSpecials { get; set; } = new List<SpecialHandStat>();
         public int LastNet { get; private set; } // chips won (+) or lost (-) last round
 
         public Player(int chips)
@@ -44,7 +46,8 @@ namespace Blackjack_course
         {
             // (int) is an explicit cast — converts float to int, drops the decimal
             // have to change it only if I want to add complex rules like double down, split, insurance, etc. for now it's just a simple win/lose/push multiplier
-            int payout = (int)(CurrentBet * multiplier);
+            // rounding first keeps float noise (209.99999) from costing a chip
+            int payout = (int)Math.Round((double)CurrentBet * multiplier, 2);
             LastNet = payout - CurrentBet;
             Chips += payout;
             CurrentBet = 0;
@@ -56,6 +59,7 @@ namespace Blackjack_course
             CurrentBet = 0;
             LastResult = RoundResult.None;
             LastNet = 0;
+            LastSpecials = new List<SpecialHandStat>();
             foreach (Hand h in Hands) h.Reset();
         }
     }

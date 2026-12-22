@@ -31,6 +31,9 @@ namespace Blackjack_course
         public int CardsLeft => shoe.CardsLeft;
         public TableRules Rules { get; private set; }
 
+        // multipliers for special hands, null = the mode plays without them
+        public SpecialHandStats Specials { get; private set; }
+
         private int DefaultBet = 50;
 
         // bet the user builds with the chip buttons in solo mode
@@ -44,10 +47,11 @@ namespace Blackjack_course
         }
 
         public Table(int shoeSize, int amountOfPlayers, bool isSoloMode = false,
-            TableRules rules = null, int startingChips = 500)
+            TableRules rules = null, int startingChips = 500, SpecialHandStats specials = null)
         {
             IsSoloMode = isSoloMode;
             Rules = rules ?? TableRules.Default;
+            Specials = specials;
             if (IsSoloMode) amountOfPlayers = 1;
             shoe = new Shoe(shoeSize);
             shoe.Shuffle();
@@ -246,9 +250,12 @@ namespace Blackjack_course
                 }
                 else if (dealerBust || playerTotal > dealerTotal)
                 {
-                    // win: stake back + profit, profit scaled by the stage multiplier
-                    p.ResolveBet(1f + Rules.WinMultiplier);
+                    // win: stake back + profit, profit scaled by the stage multiplier and special hands
+                    if (Specials != null) p.LastSpecials = Specials.ForWin(h);
+                    p.ResolveBet(1f + Rules.WinMultiplier * SpecialHandStats.Combine(p.LastSpecials));
                     p.LastResult = RoundResult.Win;
+                    foreach (SpecialHandStat s in p.LastSpecials)
+                        log += $"{s.Name}! Win x{s.Multiplier:0.##}.\n";
                     log += $"Player wins ({playerTotal} vs {dealerTotal}). Chips: {p.Chips}\n";
                 }
                 else if (playerTotal == dealerTotal && Rules.PushLoses)
@@ -259,7 +266,9 @@ namespace Blackjack_course
                 }
                 else if (playerTotal == dealerTotal)
                 {
-                    p.ResolveBet(1);   // push: get exact bet back, no profit
+                    // push: get exact bet back, no profit (unless the push multiplier is buffed)
+                    if (Specials != null) p.LastSpecials.Add(Specials[SpecialHand.Push]);
+                    p.ResolveBet(SpecialHandStats.Combine(p.LastSpecials));
                     p.LastResult = RoundResult.Push;
                     log += $"Push ({playerTotal}). Chips: {p.Chips}\n";
                 }
