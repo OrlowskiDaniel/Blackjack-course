@@ -46,15 +46,20 @@ namespace Blackjack_course
             }
 
         }
+
+        // picks the deck the next card comes from. every remaining card in the shoe is
+        // equally likely, so the decks are mixed together instead of dealt one by one
         public Deck Draw()
         {
-            foreach (Deck d in decks) {
-                Console.WriteLine(
-                    $"cards left {CardsLeft} ");
-                if (d.CardsLeft > 0)
-                {
-                    return d;
-                }
+            int cardsLeft = CardsLeft;
+            Console.WriteLine($"cards left {cardsLeft} ");
+            if (cardsLeft == 0) return null;
+
+            int pick = Deck.RandomBelow(cardsLeft);
+            foreach (Deck d in decks)
+            {
+                if (pick < d.CardsLeft) return d;
+                pick -= d.CardsLeft;
             }
 
             return null;
