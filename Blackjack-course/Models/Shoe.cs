@@ -16,6 +16,9 @@ namespace Blackjack_course
         // how many cards remain in the shoe
         public int CardsLeft => decks.Sum(d => d.CardsLeft);
 
+        // every card that can still be drawn, from all decks together
+        public List<Card> RemainingCards => decks.SelectMany(d => d.Cards).ToList();
+
 
 
 

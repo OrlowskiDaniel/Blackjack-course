@@ -12,6 +12,9 @@ namespace Blackjack_course
         // how many cards remain
         public int CardsLeft => cards.Count;
 
+        // the remaining cards, read only (used by the deck screen)
+        public IReadOnlyList<Card> Cards => cards;
+
         public Deck()
         {
             FillDeck();

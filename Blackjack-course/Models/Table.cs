@@ -29,6 +29,8 @@ namespace Blackjack_course
         public int ActivePlayerIndex => activePlayerIndex;
         public bool IsSoloMode { get; private set; }
         public int CardsLeft => shoe.CardsLeft;
+        public int FullShoeCount => shoe.NumDecks * 52;
+        public List<Card> RemainingCards => shoe.RemainingCards;
         public TableRules Rules { get; private set; }
 
         // multipliers for special hands, null = the mode plays without them
