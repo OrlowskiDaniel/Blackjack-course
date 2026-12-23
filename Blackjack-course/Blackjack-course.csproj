@@ -83,6 +83,9 @@
     <Compile Include="UI\PauseMenu.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="UI\DeckView.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="UI\ShopScreen.cs">
       <SubType>Component</SubType>
     </Compile>

@@ -35,7 +35,8 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
 - How to Play reference - in-app image guide accessible from the main menu and the pause menu
 - Pause menu - MENU button in the top-right corner or ESC: resume, rules, table settings, new game (asks before resetting your run), main menu, quit
-- Keyboard shortcuts - H hit, S stand, SPACE deal / place bet / skip the countdown, ESC menu
+- Keyboard shortcuts - H hit, S stand, SPACE deal / place bet / skip the countdown, D deck, ESC menu
+- Visible deck - the deck lies on the table and gets thinner as cards are drawn; click it (or press D) to see how many of each card are left. Face-down cards still count as unseen, so the deck never gives away the dealer's hole card
 - Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
 - Chip betting in Solo Blackjack - click $1 / $5 / $25 / $100 / $500 chips to build your bet, bets show as chip stacks on the table
@@ -60,6 +61,7 @@ Blackjack-course/
 ├── UI/
 │   ├── PixelAssets.cs (asset loading, palette, drawing helpers)
 │   ├── PixelControls.cs (pixel buttons, panels, labels, steppers, countdown bar, chips, log)
+│   ├── DeckView.cs (deck on the table and the "cards left" screen)
 │   ├── PauseMenu.cs (in-game menu overlay and "are you sure?" box)
 │   └── SeatView.cs (a seat: cards, hand value, bet chips, result badge)
 ├── Properties/ (application settings and embedded resources)

@@ -30,6 +30,10 @@ namespace Blackjack_course
         private readonly List<PixelLabel> specialNames = new List<PixelLabel>();
         private readonly List<PixelLabel> specialValues = new List<PixelLabel>();
 
+        // the deck on the table, click it to see which cards are left
+        private readonly DeckPile deckPile = new DeckPile();
+        private readonly DeckScreen deckScreen = new DeckScreen { Dock = DockStyle.Fill };
+
         private readonly SeatView[] playerSeats;
         private readonly ChipButton[] chipButtons;
 
@@ -70,6 +74,9 @@ namespace Blackjack_course
             coinsPanel.Controls.Add(coinsLabel);
             gamePanel.Controls.Add(coinsPanel);
             BuildSpecialsPanel();
+            deckPile.Click += (s, e) => OpenDeckScreen();
+            gamePanel.Controls.Add(deckPile);
+            tableBg.Controls.Add(deckScreen);
             tableBg.Controls.Add(shopScreen);
             shopScreen.ContinueRequested += (s, e) =>
             {
@@ -163,6 +170,9 @@ namespace Blackjack_course
                 standBtn.Text = "DEALER STAND";
                 dealerHitBtn.FontPixelSize = standBtn.FontPixelSize = 16f;
             }
+
+            // solo has room for a big deck next to the seat, training keeps it small under the menu button
+            deckPile.Bounds = isSoloMode ? new Rectangle(960, 248, 200, 246) : new Rectangle(1096, 92, 168, 152);
 
             if (isSoloMode)
                 logBox.Bounds = new Rectangle(960, 500, 304, 208);
@@ -422,8 +432,8 @@ namespace Blackjack_course
 
         private void flowTimer_Tick(object sender, EventArgs e)
         {
-            // the countdown waits while the menu is open
-            if (autoStep == AutoStep.None || !gamePanel.Visible || pauseMenu.IsOpen) return;
+            // the countdown waits while the menu or the deck is open
+            if (autoStep == AutoStep.None || !gamePanel.Visible || pauseMenu.IsOpen || deckScreen.IsOpen) return;
             autoLeftMs -= TickMs;
             if (autoLeftMs <= 0) RunAutoStep();
             else UpdateMeter();
@@ -503,6 +513,26 @@ namespace Blackjack_course
             pauseMenu.Open(TableSnapshot(), !isSoloMode);
         }
 
+        // -- deck screen -----------------------------------------
+
+        private void OpenDeckScreen()
+        {
+            if (table == null || !gamePanel.Visible || pauseMenu.IsOpen || shopScreen.IsOpen || deckScreen.IsOpen) return;
+            deckScreen.Open(TableSnapshot(), table.RemainingCards, FaceDownCards());
+        }
+
+        // cards on the table that are drawn face down right now (same rules as RefreshTable)
+        private List<Card> FaceDownCards()
+        {
+            var hidden = new List<Card>();
+            List<Card> dealerCards = table.Dealer.Hand.Cards;
+            bool betting = table.State == GameState.Betting;
+            if (isSoloMode && table.State == GameState.PlayerTurns) hidden.AddRange(dealerCards.Skip(1).Take(1));
+            if (betting && table.Rules.HideDealerUpCard) hidden.AddRange(dealerCards.Take(1));
+            if (betting && table.Rules.BlindFirstCard) hidden.AddRange(table.Players[0].Hands[0].Cards.Take(1));
+            return hidden;
+        }
+
         // picture of the table to show (dimmed) behind the menu
         private Bitmap TableSnapshot()
         {
@@ -520,13 +550,21 @@ namespace Blackjack_course
             return bmp;
         }
 
-        // keyboard: ESC menu, H hit, S stand, SPACE/ENTER deal or skip the countdown
+        // keyboard: ESC menu, D deck, H hit, S stand, SPACE/ENTER deal or skip the countdown
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (pauseMenu.IsOpen)
             {
                 if (keyData == Keys.Escape) { pauseMenu.Back(); return true; }
                 if (keyData == Keys.Enter) { pauseMenu.Accept(); return true; }
+            }
+            else if (deckScreen.IsOpen)
+            {
+                if (keyData == Keys.Escape || keyData == Keys.D || keyData == Keys.Enter || keyData == Keys.Space)
+                {
+                    deckScreen.Close();
+                    return true;
+                }
             }
             else if (shopScreen.IsOpen)
             {
@@ -541,6 +579,9 @@ namespace Blackjack_course
                 {
                     case Keys.Escape:
                         OpenPauseMenu();
+                        return true;
+                    case Keys.D:
+                        OpenDeckScreen();
                         return true;
                     case Keys.H:
                         dealerHitBtn_Click(this, EventArgs.Empty);
@@ -607,6 +648,8 @@ namespace Blackjack_course
                 gameStateLabel.Text = "STATUS: " + StateText(state);
                 shoeLabel.Text = $"SHOE: {table.CardsLeft} CARDS";
             }
+
+            deckPile.SetCount(table.CardsLeft, table.FullShoeCount);
 
             // dealer hole card stays face down while the solo player is deciding
             bool hideHoleCard = isSoloMode && state == GameState.PlayerTurns;
