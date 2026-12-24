@@ -7,7 +7,7 @@ namespace Blackjack_course
     public enum ShopSection
     {
         Items,    // rerollable: the REROLL button replaces these
-        Vault,    // fixed: stays the same for the whole shop visit
+        Vault,    // special cards for your deck. Fixed: stays the same for the whole shop visit
         Passives, // special passives: fixed too, rarer and stronger
     }
 
@@ -17,6 +17,8 @@ namespace Blackjack_course
     {
         public ShopSection Section { get; set; }
         public Item Item { get; set; } // goes into an item slot when bought, null for other offers
+        public Card Card { get; set; } // goes into your deck when bought, null for other offers
+        public int Copies { get; set; } // how many of the card you get
         public string Name { get; set; }
         public string Line1 { get; set; } = "";
         public string Line2 { get; set; } = "";
@@ -32,6 +34,9 @@ namespace Blackjack_course
         // the first reroll in a shop costs this, every next one +1 (back to this after each level)
         public const int RerollBaseCost = 2;
 
+        // the first removed card in a shop costs this, every next one +1 (back to this after each level)
+        public const int RemoveBaseCost = 2;
+
         // everything the shop sells after a level of this stage
         public static List<ShopOffer> RollOffers(Stage stage)
         {
@@ -41,9 +46,10 @@ namespace Blackjack_course
                 .ToList();
         }
 
-        // new offers for one shelf. Only items for now, the other shelves are still empty
+        // new offers for one shelf. The passives shelf is still empty
         public static List<ShopOffer> RollSection(ShopSection section, Stage stage)
         {
+            if (section == ShopSection.Vault) return RollCards(SlotCount(section));
             if (section != ShopSection.Items) return new List<ShopOffer>();
 
             return ItemCatalog.Pick(SlotCount(section)).Select(item => new ShopOffer
@@ -54,6 +60,24 @@ namespace Blackjack_course
                 Line1 = $"YOUR LAST CARD {item.Symbol}",
                 Line2 = "ONE USE",
                 Price = item.Price
+            }).ToList();
+        }
+
+        private static List<ShopOffer> RollCards(int count)
+        {
+            return CardCatalog.Pick(count).Select(kind =>
+            {
+                Card card = kind.RollCard();
+                return new ShopOffer
+                {
+                    Section = ShopSection.Vault,
+                    Card = card,
+                    Copies = kind.Copies,
+                    Name = card.Title,
+                    Line1 = kind.Effect.Description,
+                    Line2 = $"ADDS {kind.Copies} COPIES TO YOUR DECK",
+                    Price = kind.Price
+                };
             }).ToList();
         }
     }

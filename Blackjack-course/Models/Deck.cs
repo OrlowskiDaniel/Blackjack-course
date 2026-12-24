@@ -25,6 +25,16 @@ namespace Blackjack_course
             FillDeck();
         }
 
+        // a copy of another deck, with fresh cards
+        public Deck(Deck other)
+        {
+            cards = other.cards.Select(c => c.Copy()).ToList();
+        }
+
+        public void Add(Card card) => cards.Add(card);
+
+        public bool Remove(Card card) => cards.Remove(card);
+
         private void FillDeck()
         {
             cards.Clear(); // fresh sart

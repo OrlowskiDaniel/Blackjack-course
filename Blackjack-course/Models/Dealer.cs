@@ -15,6 +15,7 @@ namespace Blackjack_course
         // user calls this to hit the dealer hand
         public void Hit(Card card)
         {
+            card.GiveToDealer(); // special cards only work for the player
             hand.Hit(card);
         }
 

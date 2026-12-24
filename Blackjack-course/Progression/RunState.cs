@@ -22,6 +22,17 @@ namespace Blackjack_course
         // special hand multipliers, kept for the whole run so buffs carry over between levels
         public SpecialHandStats Specials { get; } = new SpecialHandStats();
 
+        // the deck of this run: buying and removing cards changes it for all later levels.
+        // The shoe on the table is filled with copies of it.
+        public Deck Deck { get; } = new Deck();
+
+        // removing cards in the shop: costs more every time, back to the base price in the next shop
+        public const int MinDeckSize = 30;
+        public int RemovalsThisShop { get; private set; }
+        public int RemoveCost => Shop.RemoveBaseCost + RemovalsThisShop;
+        public bool DeckTooSmall => Deck.CardsLeft <= MinDeckSize;
+        public bool CanRemoveCard => Coins >= RemoveCost && !DeckTooSmall;
+
         // bought items waiting to be used, kept between levels
         public const int ItemSlots = 3;
         private readonly List<Item> items = new List<Item>();
@@ -51,9 +62,11 @@ namespace Blackjack_course
         }
 
         // called after every finished hand with the player's chip count
-        public LevelOutcome RecordHand(int chipsNow)
+        // and the coins special cards earned in it
+        public LevelOutcome RecordHand(int chipsNow, int coinsEarned = 0)
         {
             Chips = chipsNow;
+            Coins += coinsEarned;
             HandsPlayed++;
             if (LevelProfit >= CurrentLevel.TargetProfit) return LevelOutcome.Cleared;
             if (Chips <= 0 || HandsLeft <= 0) return LevelOutcome.Failed;
@@ -68,6 +81,7 @@ namespace Blackjack_course
             Coins += LastReward.Total;
             ShopOffers = Shop.RollOffers(CurrentStage);
             RerollsThisShop = 0;
+            RemovalsThisShop = 0;
             return LastReward;
         }
 
@@ -94,6 +108,18 @@ namespace Blackjack_course
             Coins -= offer.Price;
             offer.Sold = true;
             if (offer.Item != null) items.Add(offer.Item);
+            for (int i = 0; i < offer.Copies && offer.Card != null; i++)
+                Deck.Add(offer.Card.Copy());
+            return true;
+        }
+
+        // pays to take one card out of the deck for the rest of the run
+        public bool RemoveCard(Card card)
+        {
+            int cost = RemoveCost;
+            if (!CanRemoveCard || !Deck.Remove(card)) return false;
+            Coins -= cost;
+            RemovalsThisShop++;
             return true;
         }
 

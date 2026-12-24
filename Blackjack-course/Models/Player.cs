@@ -18,6 +18,7 @@ namespace Blackjack_course
         public RoundResult LastResult { get; set; } = RoundResult.None;
         // special hands that counted last round (blackjack, 21, push...), empty if none
         public List<SpecialHandStat> LastSpecials { get; set; } = new List<SpecialHandStat>();
+        public int LastCoins { get; set; } // shop coins earned by special cards last round
         public int LastNet { get; private set; } // chips won (+) or lost (-) last round
 
         public Player(int chips)
@@ -59,6 +60,7 @@ namespace Blackjack_course
             CurrentBet = 0;
             LastResult = RoundResult.None;
             LastNet = 0;
+            LastCoins = 0;
             LastSpecials = new List<SpecialHandStat>();
             foreach (Hand h in Hands) h.Reset();
         }

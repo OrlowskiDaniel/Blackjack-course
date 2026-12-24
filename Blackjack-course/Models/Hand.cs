@@ -22,19 +22,20 @@ namespace Blackjack_course
         {
             int total = extra;
             bool hasAce = false;
+            int wilds = 0;
 
             foreach (Card c in cards)
             {
                 total += c.Value;
-                if (c.Rank == Rank.Ace)
-                {
-                    hasAce = true;
-                    total -= 10; // count every ace as 1 first
-                }
+                if (c.IsAce || c.IsWild) total -= 10; // count every ace and wild card as 1 first
+                if (c.IsAce) hasAce = true;
+                if (c.IsWild) wilds++;
             }
 
             // one ace may count as 11 when that doesn't bust (two would always be over 21)
             if (hasAce && total + 10 <= 21) total += 10;
+            // a wild card may be anything from 1 to 11: fill up to 21 as far as it can
+            if (total < 21) total += Math.Min(21 - total, wilds * 10);
             return total;
         }
 

@@ -13,6 +13,12 @@ namespace Blackjack_course
 
         public int NumDecks { get; private set; }
 
+        // every deck in the shoe is a copy of this one
+        public Deck Template { get; private set; }
+
+        // how many cards a new shoe has
+        public int FullCount => NumDecks * Template.CardsLeft;
+
         // how many cards remain in the shoe
         public int CardsLeft => decks.Sum(d => d.CardsLeft);
 
@@ -22,16 +28,18 @@ namespace Blackjack_course
 
 
 
-        public Shoe(int numDecks) 
+        // template: the deck to fill the shoe with, null = a standard 52-card deck
+        public Shoe(int numDecks, Deck template = null)
         {
             this.NumDecks = numDecks;
+            Template = template ?? new Deck();
 
             decks = new List<Deck>(); // reset shoe to be empty before adding decks
 
             for (int i = 0; i < numDecks; i++)
             {
                 Console.WriteLine($"Adding deck {i + 1} to shoe.");
-                decks.Add(new Deck());
+                decks.Add(new Deck(Template));
                 
             }
 
