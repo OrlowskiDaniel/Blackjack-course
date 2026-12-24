@@ -15,39 +15,27 @@ namespace Blackjack_course
         public bool CanPlay => !hasPassed && Total <= 21;
         public List<Card> Cards => cards;
 
-        public int Total
+        public int Total => TotalWith(0);
+
+        // what the total would be if one of the cards was worth this much more (or less)
+        public int TotalWith(int extra)
         {
-            get
+            int total = extra;
+            bool hasAce = false;
+
+            foreach (Card c in cards)
             {
-                int total = 0;
-                int aces = 0;
-
-                foreach (Card c in cards)
+                total += c.Value;
+                if (c.Rank == Rank.Ace)
                 {
-                    if (c.Rank == Rank.Ace)
-                    {
-                        aces++;
-                        total += 11; // start optimistic, reduce later if needed
-                    }
-                    else if (c.Rank >= Rank.Jack) // 11, 12, 13 (Jack, Queen, King)
-                    {
-                        total += 10; // all face cards worth 10 — standard blackjack rule
-                    }
-                    else
-                    {
-                        total += (int)c.Rank; // 2-10 are worth their rank value
-                    }
+                    hasAce = true;
+                    total -= 10; // count every ace as 1 first
                 }
-
-                // if we're over 21 and have aces, flip one ace from 11 → 1 (subtract 10)
-                while (total > 21 && aces > 0)
-                {
-                    total -= 10;
-                    aces--;
-                }
-
-                return total;
             }
+
+            // one ace may count as 11 when that doesn't bust (two would always be over 21)
+            if (hasAce && total + 10 <= 21) total += 10;
+            return total;
         }
 
         public bool IsBlackjack => cards.Count == 2 && Total == 21; // natural blackjack

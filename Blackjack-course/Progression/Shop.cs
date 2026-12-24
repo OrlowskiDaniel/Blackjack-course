@@ -12,10 +12,11 @@ namespace Blackjack_course
     }
 
     // something for sale in the shop between levels.
-    // Items, passives, multipliers and hand effects will be built on this later.
+    // Passives, multipliers and hand effects will be built on this later.
     public class ShopOffer
     {
         public ShopSection Section { get; set; }
+        public Item Item { get; set; } // goes into an item slot when bought, null for other offers
         public string Name { get; set; }
         public string Line1 { get; set; } = "";
         public string Line2 { get; set; } = "";
@@ -40,10 +41,20 @@ namespace Blackjack_course
                 .ToList();
         }
 
-        // new offers for one shelf. Empty for now: the item catalog comes next.
+        // new offers for one shelf. Only items for now, the other shelves are still empty
         public static List<ShopOffer> RollSection(ShopSection section, Stage stage)
         {
-            return new List<ShopOffer>();
+            if (section != ShopSection.Items) return new List<ShopOffer>();
+
+            return ItemCatalog.Pick(SlotCount(section)).Select(item => new ShopOffer
+            {
+                Section = section,
+                Item = item,
+                Name = item.Name,
+                Line1 = $"YOUR LAST CARD {item.Symbol}",
+                Line2 = "ONE USE",
+                Price = item.Price
+            }).ToList();
         }
     }
 }

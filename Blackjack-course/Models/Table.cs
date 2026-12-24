@@ -194,6 +194,24 @@ namespace Blackjack_course
             return "Your turn: press hit or stand.";
         }
 
+        // -- items: change the value of the player's last card -------------
+
+        public int TotalWithItem(Item item) => players[0].Hands[0].TotalWith(item.CardBonus);
+
+        // only during your own turn, and never when it would bust you
+        public bool CanUseItem(Item item) =>
+            IsSoloMode && State == GameState.PlayerTurns && TotalWithItem(item) <= 21;
+
+        // returns the text for the log
+        public string UseItem(Item item)
+        {
+            if (!CanUseItem(item)) return "";
+            Hand hand = players[0].Hands[0];
+            Card card = hand.Cards.Last();
+            card.AddBonus(item.CardBonus);
+            return $"{item.Name}: {card} is now {item.Symbol}. You have {hand.Total}.";
+        }
+
         private string PlayDealerAndResolve()
         {
             string log = "Dealer turn:";

@@ -22,6 +22,12 @@ namespace Blackjack_course
         // special hand multipliers, kept for the whole run so buffs carry over between levels
         public SpecialHandStats Specials { get; } = new SpecialHandStats();
 
+        // bought items waiting to be used, kept between levels
+        public const int ItemSlots = 3;
+        private readonly List<Item> items = new List<Item>();
+        public IReadOnlyList<Item> Items => items;
+        public bool ItemSlotsFull => items.Count >= ItemSlots;
+
         // set when the current level is cleared: what it paid and what the shop sells after it
         public LevelReward LastReward { get; private set; }
         public List<ShopOffer> ShopOffers { get; private set; } = new List<ShopOffer>();
@@ -78,14 +84,27 @@ namespace Blackjack_course
             return true;
         }
 
-        public bool CanBuy(ShopOffer offer) => offer != null && !offer.Sold && offer.Price <= Coins;
+        // an item also needs a free slot
+        public bool CanBuy(ShopOffer offer) => offer != null && !offer.Sold && offer.Price <= Coins &&
+                                               (offer.Item == null || !ItemSlotsFull);
 
         public bool Buy(ShopOffer offer)
         {
             if (!CanBuy(offer)) return false;
             Coins -= offer.Price;
             offer.Sold = true;
+            if (offer.Item != null) items.Add(offer.Item);
             return true;
+        }
+
+        // uses the item in this slot on the table and empties the slot.
+        // returns the text for the log, empty when it can't be used now
+        public string UseItem(int slot, Table table)
+        {
+            if (slot < 0 || slot >= items.Count || !table.CanUseItem(items[slot])) return "";
+            string log = table.UseItem(items[slot]);
+            items.RemoveAt(slot);
+            return log;
         }
 
         // moves to the next level (and the next stage after a special level).
