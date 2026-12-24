@@ -68,6 +68,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Models\Shoe.cs" />
     <Compile Include="Models\Table.cs" />
+    <Compile Include="Progression\Items.cs" />
     <Compile Include="Progression\Level.cs" />
     <Compile Include="Progression\LevelReward.cs" />
     <Compile Include="Progression\RunState.cs" />
@@ -87,6 +88,9 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="UI\ShopScreen.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\ItemSlots.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="UI\SeatView.cs">
@@ -306,6 +310,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\backgrounds\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\items\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\ui\table_bg.png">

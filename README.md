@@ -35,13 +35,14 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
 - How to Play reference - in-app image guide accessible from the main menu and the pause menu
 - Pause menu - MENU button in the top-right corner or ESC: resume, rules, table settings, new game (asks before resetting your run), main menu, quit
-- Keyboard shortcuts - H hit, S stand, SPACE deal / place bet / skip the countdown, D deck, ESC menu
+- Keyboard shortcuts - H hit, S stand, 1-3 use item, SPACE deal / place bet / skip the countdown, D deck, ESC menu
 - Visible deck - the deck lies on the table and gets thinner as cards are drawn; click it (or press D) to see how many of each card are left. Face-down cards still count as unseen, so the deck never gives away the dealer's hole card
 - Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
 - Chip betting in Solo Blackjack - click $1 / $5 / $25 / $100 / $500 chips to build your bet, bets show as chip stacks on the table
 - Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost, plus a money animation (floating +$ / -$, coins bursting out on a win, the lost bet dropping away on a loss, the bank counting to its new amount)
 - Special hands in Run Mode - blackjack x1.5, 21 x1.25, five cards x2, flush x1.5, 777 x3 multiply the win and stack with each other; push returns the bet x1. The values live in Progression/SpecialHands.cs and can be buffed during a run
+- Item slots in Run Mode - buy single-use items in the shop and keep up to 3 of them between levels. On your turn, click a slot (or press 1 / 2 / 3) to change the value of your last card by +1 to +3 or -1 to -3; the slot shows your new total first, and an item that would bust you can't be used. Items, prices and icons live in Progression/Items.cs
 - Test panel that lives in testing branch - a separate testing window for verifying core class logic (Deck, Shoe, Hand, Dealer, Player)
 
 
@@ -61,6 +62,7 @@ Blackjack-course/
 ├── UI/
 │   ├── PixelAssets.cs (asset loading, palette, drawing helpers)
 │   ├── PixelControls.cs (pixel buttons, panels, labels, steppers, countdown bar, chips, log)
+│   ├── ItemSlots.cs (item slots on the table in run mode)
 │   ├── DeckView.cs (deck on the table and the "cards left" screen)
 │   ├── PauseMenu.cs (in-game menu overlay and "are you sure?" box)
 │   └── SeatView.cs (a seat: cards, hand value, bet chips, result badge)
@@ -68,6 +70,7 @@ Blackjack-course/
 ├── Resources/
 │   ├── cards/
 │   ├── chips/
+│   ├── items/ (item icons)
 │   ├── ui/ (table background, logo, pixel font)
 │   ├── gamescreenbg.png
 │   └── how_to_play_blackjack.png

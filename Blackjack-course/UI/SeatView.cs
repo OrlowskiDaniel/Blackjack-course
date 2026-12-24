@@ -268,6 +268,16 @@ namespace Blackjack_course
                 Image img = i == hiddenIndex ? PixelAssets.CardBack : cards[i]?.CardImage;
                 if (img != null)
                     g.DrawImage(img, new Rectangle(x, y, cw, ch));
+
+                // value changed by an item: tag in the corner that stays visible under the next card
+                int bonus = cards[i]?.Bonus ?? 0;
+                if (bonus != 0 && i != hiddenIndex)
+                {
+                    var tag = new Rectangle(x, y + ch - 26, 34, 26);
+                    PixelAssets.FillNotched(g, Pal.Ink, tag, 4);
+                    PixelAssets.FillNotched(g, bonus > 0 ? Pal.Green : Pal.Blue, Rectangle.Inflate(tag, -2, -2), 2);
+                    PixelAssets.DrawText(g, Card.BonusText(bonus), PixelAssets.Font(14f), Color.White, tag);
+                }
             }
         }
 

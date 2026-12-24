@@ -30,6 +30,9 @@ namespace Blackjack_course
         private readonly List<PixelLabel> specialNames = new List<PixelLabel>();
         private readonly List<PixelLabel> specialValues = new List<PixelLabel>();
 
+        // run mode: the bought items, between the menu button and the deck
+        private readonly ItemSlotsPanel itemsPanel = new ItemSlotsPanel { Location = new Point(920, 92) };
+
         // the deck on the table, click it to see which cards are left
         private readonly DeckPile deckPile = new DeckPile();
         private readonly DeckScreen deckScreen = new DeckScreen { Dock = DockStyle.Fill };
@@ -74,6 +77,8 @@ namespace Blackjack_course
             coinsPanel.Controls.Add(coinsLabel);
             gamePanel.Controls.Add(coinsPanel);
             BuildSpecialsPanel();
+            itemsPanel.SlotClicked += (s, slot) => UseItem(slot);
+            gamePanel.Controls.Add(itemsPanel);
             deckPile.Click += (s, e) => OpenDeckScreen();
             gamePanel.Controls.Add(deckPile);
             tableBg.Controls.Add(deckScreen);
@@ -150,6 +155,7 @@ namespace Blackjack_course
             chipTray.Visible = isSoloMode;
             coinsPanel.Visible = IsRunMode;
             specialsPanel.Visible = IsRunMode;
+            itemsPanel.Visible = IsRunMode;
             controlLabel.Text = isSoloMode ? "YOUR MOVE" : "DEALER CONTROLS";
 
             // solo: dealing is automatic, so only two big HIT / STAND buttons
@@ -301,6 +307,14 @@ namespace Blackjack_course
             if (!standBtn.Enabled) return;
             Log(table.NextMove("stand"));
             AfterMove();
+        }
+
+        // run mode: uses the item in this slot on your last card
+        private void UseItem(int slot)
+        {
+            if (!IsRunMode) return;
+            Log(run.UseItem(slot, table));
+            RefreshTable();
         }
 
         // betting and dealing happen in one step (solo: placing the bet deals the second cards)
@@ -550,7 +564,7 @@ namespace Blackjack_course
             return bmp;
         }
 
-        // keyboard: ESC menu, D deck, H hit, S stand, SPACE/ENTER deal or skip the countdown
+        // keyboard: ESC menu, D deck, H hit, S stand, 1-3 use item, SPACE/ENTER deal or skip the countdown
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (pauseMenu.IsOpen)
@@ -589,6 +603,9 @@ namespace Blackjack_course
                     case Keys.S:
                         standBtn_Click(this, EventArgs.Empty);
                         return true;
+                    case Keys.D1: case Keys.NumPad1: UseItem(0); return true;
+                    case Keys.D2: case Keys.NumPad2: UseItem(1); return true;
+                    case Keys.D3: case Keys.NumPad3: UseItem(2); return true;
                     case Keys.Space:
                     case Keys.Enter:
                         if (autoStep == AutoStep.NextRound) RunAutoStep();
@@ -641,6 +658,7 @@ namespace Blackjack_course
                 shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{level.Rules.WinMultiplier:0.#}";
                 coinsLabel.Text = $"COINS: {run.Coins}   CLEAR: +{level.CoinReward}";
                 RefreshSpecials();
+                itemsPanel.Show(run, table);
             }
             else
             {

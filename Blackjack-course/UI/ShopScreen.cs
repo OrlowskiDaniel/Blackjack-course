@@ -82,6 +82,7 @@ namespace Blackjack_course
 
             Controls.AddRange(new Control[] { titleLabel, subtitleLabel, rewardCard, toShopBtn });
             Controls.AddRange(shopPage);
+            shopCoinsLabel.BringToFront(); // the title is as wide as the window and would cover it
         }
 
         // -- building --------------------------------------------
@@ -299,12 +300,15 @@ namespace Blackjack_course
         private const int HeaderHeight = 64;
         private readonly ShopSection section;
         private readonly ShopSlot[] slots;
+        private readonly string tag;
+        private readonly PixelLabel tagLabel;
 
         public event EventHandler<ShopOffer> BuyClicked;
 
         public ShopShelf(string title, string tag, Color accent, ShopSection section, bool wideSlots, Rectangle bounds)
         {
             this.section = section;
+            this.tag = tag;
             AccentColor = accent;
             Bounds = bounds;
 
@@ -313,7 +317,7 @@ namespace Blackjack_course
                 Text = title, FontPixelSize = 20f, ForeColor = accent,
                 Bounds = new Rectangle(18, 14, 300, 30)
             };
-            var tagLabel = new PixelLabel
+            tagLabel = new PixelLabel
             {
                 Text = tag, FontPixelSize = 12f, ForeColor = Pal.Muted,
                 Bounds = new Rectangle(18, 40, 360, 20)
@@ -348,11 +352,13 @@ namespace Blackjack_course
 
         public void Show(RunState run)
         {
+            if (section == ShopSection.Items)
+                tagLabel.Text = $"{tag} - YOUR SLOTS: {run.Items.Count}/{RunState.ItemSlots}";
             List<ShopOffer> offers = run.OffersIn(section).ToList();
             for (int i = 0; i < slots.Length; i++)
             {
                 ShopOffer offer = i < offers.Count ? offers[i] : null;
-                slots[i].Show(offer, run.CanBuy(offer));
+                slots[i].Show(offer, run.CanBuy(offer), offer?.Item != null && run.ItemSlotsFull);
             }
         }
     }
@@ -416,9 +422,10 @@ namespace Blackjack_course
             label.TextAlign = align;
         }
 
-        public void Show(ShopOffer offer, bool affordable)
+        public void Show(ShopOffer offer, bool canBuy, bool slotsFull)
         {
             Offer = offer;
+            Invalidate(true); // the icon is painted on the slot itself
             if (offer == null)
             {
                 AccentColor = Pal.PanelBorder;
@@ -430,12 +437,27 @@ namespace Blackjack_course
             }
 
             AccentColor = offer.Sold ? Pal.PanelBorder : Pal.Gold;
-            SetText("*", offer.Name, offer.Line1, offer.Line2);
+            SetText(offer.Item?.Icon != null ? "" : "*", offer.Name, offer.Line1, offer.Line2);
             iconLabel.ForeColor = offer.Sold ? Pal.Gray : Pal.Gold;
             nameLabel.ForeColor = offer.Sold ? Pal.Muted : Pal.Cream;
             buyBtn.Visible = true;
-            buyBtn.Text = offer.Sold ? "SOLD" : $"BUY - {offer.Price}";
-            buyBtn.Enabled = !offer.Sold && affordable;
+            buyBtn.Text = offer.Sold ? "SOLD" : slotsFull ? "SLOTS FULL" : $"BUY - {offer.Price}";
+            buyBtn.Enabled = canBuy;
+        }
+
+        // pixel art of the item, in the place of the icon label
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            Image icon = Offer?.Item?.Icon;
+            if (icon == null) return;
+            Rectangle area = iconLabel.Bounds;
+            int size = icon.Width * PixelAssets.Scale;
+            var rect = new Rectangle(area.X + (area.Width - size) / 2, area.Y + (area.Height - size) / 2, size, size);
+            PixelAssets.DrawScaled(e.Graphics, icon, rect.X, rect.Y);
+            if (Offer.Sold)
+                using (var dim = new SolidBrush(Color.FromArgb(170, 30, 26, 44)))
+                    e.Graphics.FillRectangle(dim, rect);
         }
 
         private void SetText(string icon, string name, string line1, string line2)
