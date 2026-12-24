@@ -67,7 +67,8 @@ namespace Blackjack_course
         protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
     }
 
-    // every card of the deck in a suit x rank grid, with how many of each are left
+    // every card of the deck in a suit x rank grid, with how many of each are left.
+    // Special cards get their own row at the bottom. Reports which card is hovered or clicked.
     public class DeckGrid : PixelControl
     {
         private const int HeaderHeight = 24;
@@ -75,7 +76,18 @@ namespace Blackjack_course
 
         private static readonly Rank[] ranks = (Rank[])Enum.GetValues(typeof(Rank));
         private static readonly Suit[] suits = (Suit[])Enum.GetValues(typeof(Suit));
-        private ILookup<string, Card> cards = new Card[0].ToLookup(c => c.ToString());
+        private ILookup<string, Card> cards = new Card[0].ToLookup(c => c.ToString()); // normal cards
+        private List<List<Card>> specials = new List<List<Card>>(); // equal special cards together
+        private Card hovered;
+
+        // the card under the mouse, null when there is none
+        public Card Hovered => hovered;
+        public event EventHandler HoverChanged;
+        public event EventHandler<Card> CardClicked;
+
+        // cards can be clicked: shows a hand cursor and marks the hovered card
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool Selectable { get; set; }
 
         public DeckGrid()
         {
@@ -85,11 +97,64 @@ namespace Blackjack_course
 
         public void SetCards(IEnumerable<Card> remaining)
         {
-            cards = remaining.ToLookup(c => c.ToString());
+            List<Card> all = remaining.ToList();
+            cards = all.Where(c => c.Effect == null).ToLookup(c => c.ToString());
+            specials = all.Where(c => c.Effect != null).GroupBy(c => c.ToString())
+                .OrderBy(group => group.Key).Select(group => group.ToList()).ToList();
+            int rows = suits.Length + (specials.Count > 0 ? 1 : 0);
+            Height = HeaderHeight + rows * (PixelAssets.CardSize.Height + Gap);
+            SetHovered(CardAt(PointToClient(MousePosition)));
             Invalidate();
         }
 
-        private int CountOf(Rank rank, Suit suit) => cards[$"{rank} of {suit}"].Count();
+        private IEnumerable<Card> CardsOf(Rank rank, Suit suit) => cards[$"{rank} of {suit}"];
+        private int CountOf(Rank rank, Suit suit) => CardsOf(rank, suit).Count();
+
+        private static Rectangle CellBounds(int col, int row)
+        {
+            Size card = PixelAssets.CardSize;
+            return new Rectangle(col * (card.Width + Gap) + Gap / 2, HeaderHeight + row * (card.Height + Gap), card.Width, card.Height);
+        }
+
+        // the special cards sit in the row under the suits, closer together when there are many
+        private Rectangle SpecialBounds(int index)
+        {
+            Rectangle first = CellBounds(0, suits.Length);
+            int step = first.Width + Gap;
+            if (specials.Count > ranks.Length) step = (Width - Gap - first.Width) / (specials.Count - 1);
+            first.X += index * step;
+            return first;
+        }
+
+        // one of the cards drawn at this point, null when there is none (left)
+        private Card CardAt(Point p)
+        {
+            for (int i = specials.Count - 1; i >= 0; i--) // the last one lies on top
+                if (SpecialBounds(i).Contains(p)) return specials[i][0];
+            for (int col = 0; col < ranks.Length; col++)
+                for (int row = 0; row < suits.Length; row++)
+                    if (CellBounds(col, row).Contains(p)) return CardsOf(ranks[col], suits[row]).FirstOrDefault();
+            return null;
+        }
+
+        private void SetHovered(Card card)
+        {
+            if (ReferenceEquals(card, hovered)) return;
+            hovered = card;
+            Cursor = Selectable && card != null ? Cursors.Hand : Cursors.Default;
+            Invalidate();
+            HoverChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e) { SetHovered(CardAt(e.Location)); base.OnMouseMove(e); }
+        protected override void OnMouseLeave(EventArgs e) { SetHovered(null); base.OnMouseLeave(e); }
+
+        protected override void OnMouseClick(MouseEventArgs e)
+        {
+            base.OnMouseClick(e);
+            Card card = CardAt(e.Location);
+            if (Selectable && card != null && e.Button == MouseButtons.Left) CardClicked?.Invoke(this, card);
+        }
 
         private static string RankText(Rank rank) =>
             rank <= Rank.Ten ? ((int)rank).ToString() : rank.ToString().Substring(0, 1);
@@ -106,22 +171,43 @@ namespace Blackjack_course
 
                 for (int row = 0; row < suits.Length; row++)
                 {
-                    int y = HeaderHeight + row * (card.Height + Gap);
                     int count = CountOf(ranks[col], suits[row]);
-                    var face = new Rectangle(x, y, card.Width, card.Height);
-                    PixelAssets.DrawScaled(g, PixelAssets.CardFace(ranks[col], suits[row]), x, y, 1);
+                    Rectangle face = CellBounds(col, row);
+                    PixelAssets.DrawScaled(g, PixelAssets.CardFace(ranks[col], suits[row]), face.X, face.Y, 1);
                     if (count == 0) PixelAssets.FillNotched(g, Color.FromArgb(200, Pal.Ink), face);
-
-                    var tag = new Rectangle(face.Right - 32, face.Bottom - 20, 32, 20);
-                    PixelAssets.FillNotched(g, Pal.Ink, tag, 2);
-                    PixelAssets.DrawText(g, "X" + count, PixelAssets.Font(14f), count > 0 ? Pal.Gold : Pal.Red, tag,
-                        StringAlignment.Center, StringAlignment.Center, 0);
+                    DrawCount(g, face, count);
+                    DrawHover(g, face, CardsOf(ranks[col], suits[row]).FirstOrDefault());
                 }
             }
+
+            for (int i = 0; i < specials.Count; i++)
+            {
+                Rectangle face = SpecialBounds(i);
+                CardArt.Draw(g, specials[i][0], face.X, face.Y, 1);
+                DrawCount(g, face, specials[i].Count);
+                DrawHover(g, face, specials[i][0]);
+            }
+        }
+
+        private static void DrawCount(Graphics g, Rectangle face, int count)
+        {
+            var tag = new Rectangle(face.Right - 32, face.Bottom - 20, 32, 20);
+            PixelAssets.FillNotched(g, Pal.Ink, tag, 2);
+            PixelAssets.DrawText(g, "X" + count, PixelAssets.Font(14f), count > 0 ? Pal.Gold : Pal.Red, tag,
+                StringAlignment.Center, StringAlignment.Center, 0);
+        }
+
+        // red frame around the card that a click would pick
+        private void DrawHover(Graphics g, Rectangle face, Card card)
+        {
+            if (!Selectable || card == null || !ReferenceEquals(card, hovered)) return;
+            using (var pen = new Pen(Pal.Red, 4))
+                g.DrawRectangle(pen, Rectangle.Inflate(face, -1, -1));
         }
     }
 
-    // full-window overlay that shows which cards are still in the deck
+    // full-window overlay that shows which cards are still in the deck.
+    // In the shop it is used to pick the cards to remove (OpenRemove).
     public class DeckScreen : Panel
     {
         private Bitmap backdrop;
@@ -141,6 +227,12 @@ namespace Blackjack_course
             Text = "CLOSE", Hint = "ESC", FaceColor = Pal.Green, FontPixelSize = 18f, Bounds = new Rectangle(380, 536, 240, 54)
         };
 
+        private RunState removeRun; // set while removing cards in the shop, otherwise null
+        private string infoText = "";
+
+        // fired after a card was removed and paid for
+        public event EventHandler CardRemoved;
+
         public bool IsOpen => Visible;
 
         public DeckScreen()
@@ -155,6 +247,8 @@ namespace Blackjack_course
             window.Controls.AddRange(new Control[] { title, info, grid, closeBtn });
             Controls.Add(window);
 
+            grid.HoverChanged += (s, e) => UpdateInfo();
+            grid.CardClicked += (s, card) => RemoveCard(card);
             closeBtn.Click += (s, e) => Close();
             Click += (s, e) => Close(); // clicking next to the window also closes it
         }
@@ -163,13 +257,66 @@ namespace Blackjack_course
         // still in the deck, otherwise the missing card would give away what they are.
         public void Open(Bitmap snapshot, IReadOnlyCollection<Card> inDeck, IReadOnlyCollection<Card> faceDown)
         {
-            SetBackdrop(snapshot);
-            info.Text = $"{inDeck.Count} CARDS LEFT TO DRAW" +
+            removeRun = null;
+            title.Text = "YOUR DECK";
+            infoText = $"{inDeck.Count} CARDS LEFT TO DRAW" +
                 (faceDown.Count > 0 ? $"   (COUNTS BELOW INCLUDE {faceDown.Count} FACE-DOWN ON THE TABLE)" : "");
-            grid.SetCards(inDeck.Concat(faceDown));
-            CenterWindow();
+            grid.Selectable = false;
+            ShowWindow(snapshot, inDeck.Concat(faceDown));
+        }
+
+        // shop: every click on a card pays for it and takes it out of the run's deck
+        public void OpenRemove(Bitmap snapshot, RunState run)
+        {
+            removeRun = run;
+            title.Text = "REMOVE A CARD";
+            infoText = RemoveText();
+            grid.Selectable = run.CanRemoveCard;
+            ShowWindow(snapshot, run.Deck.Cards);
+        }
+
+        private void ShowWindow(Bitmap snapshot, IEnumerable<Card> cards)
+        {
+            SetBackdrop(snapshot);
+            SetCards(cards);
             Visible = true;
             BringToFront();
+        }
+
+        private void SetCards(IEnumerable<Card> cards)
+        {
+            grid.SetCards(cards);
+            // the window grows when there is a row of special cards
+            closeBtn.Top = grid.Bottom + 28;
+            window.Height = closeBtn.Bottom + 20;
+            CenterWindow();
+            UpdateInfo();
+        }
+
+        private void RemoveCard(Card card)
+        {
+            if (removeRun == null || !removeRun.RemoveCard(card)) return;
+            infoText = RemoveText();
+            grid.Selectable = removeRun.CanRemoveCard;
+            SetCards(removeRun.Deck.Cards);
+            CardRemoved?.Invoke(this, EventArgs.Empty);
+        }
+
+        private string RemoveText()
+        {
+            string deck = $"{removeRun.Deck.CardsLeft} CARDS   COINS: {removeRun.Coins}   ";
+            if (removeRun.DeckTooSmall) return deck + "YOUR DECK CAN'T GET SMALLER";
+            if (!removeRun.CanRemoveCard) return deck + $"THE NEXT ONE COSTS {removeRun.RemoveCost}";
+            return deck + $"CLICK A CARD TO REMOVE IT FOR {removeRun.RemoveCost}";
+        }
+
+        // pointing at a special card explains what it does
+        private void UpdateInfo()
+        {
+            Card card = grid.Hovered;
+            bool special = card?.Effect != null;
+            info.Text = special ? $"{card.Title}: {card.Effect.Description}" : infoText;
+            info.ForeColor = special ? Pal.Gold : Pal.Cream;
         }
 
         public void Close() => Visible = false;

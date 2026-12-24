@@ -43,6 +43,19 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost, plus a money animation (floating +$ / -$, coins bursting out on a win, the lost bet dropping away on a loss, the bank counting to its new amount)
 - Special hands in Run Mode - blackjack x1.5, 21 x1.25, five cards x2, flush x1.5, 777 x3 multiply the win and stack with each other; push returns the bet x1. The values live in Progression/SpecialHands.cs and can be buffed during a run
 - Item slots in Run Mode - buy single-use items in the shop and keep up to 3 of them between levels. On your turn, click a slot (or press 1 / 2 / 3) to change the value of your last card by +1 to +3 or -1 to -3; the slot shows your new total first, and an item that would bust you can't be used. Items, prices and icons live in Progression/Items.cs
+- Special cards in Run Mode - the shop's card vault sells 2 random special cards after every level. They go into your deck for the rest of the run and only work in your hand, not the dealer's (except the trap):
+
+  | Card | Effect | Price | Copies |
+  | --- | --- | --- | --- |
+  | GOLD | a win pays x2 | 5 | 3 |
+  | COIN | +1 shop coin when you win | 4 | 3 |
+  | SHIELD | you lose only half your bet | 4 | 3 |
+  | WILD | worth 1 to 11, whatever is best for you | 7 | 2 |
+  | TRAP | worth 5 more when the dealer has it, can make the dealer bust | 5 | 3 |
+  | FEATHER | worth 0, a safe card on the way to 5 CARDS | 3 | 3 |
+
+  Special cards have a coloured frame and a tag; point at one on the deck screen to read what it does. Cards, prices and copies live in Progression/SpecialCards.cs
+- Removing cards in Run Mode - pay coins in the shop (button or X) and click a card to take it out of your deck. The first one costs 2, every next one in the same shop 1 more, and the deck can't go below 30 cards. The 8-deck shoe is filled with copies of your deck, so a card you buy or remove changes all 8 decks
 - Test panel that lives in testing branch - a separate testing window for verifying core class logic (Deck, Shoe, Hand, Dealer, Player)
 
 
@@ -53,6 +66,7 @@ Blackjack-course/
 │   └── HowToPlayForm.cs (with its designer and resource files)
 ├── Models/
 │   ├── Card.cs
+│   ├── CardEffect.cs (what a special card does)
 │   ├── Dealer.cs
 │   ├── Deck.cs
 │   ├── Hand.cs
@@ -62,6 +76,7 @@ Blackjack-course/
 ├── UI/
 │   ├── PixelAssets.cs (asset loading, palette, drawing helpers)
 │   ├── PixelControls.cs (pixel buttons, panels, labels, steppers, countdown bar, chips, log)
+│   ├── CardArt.cs (frame and tag of special cards)
 │   ├── ItemSlots.cs (item slots on the table in run mode)
 │   ├── DeckView.cs (deck on the table and the "cards left" screen)
 │   ├── PauseMenu.cs (in-game menu overlay and "are you sure?" box)

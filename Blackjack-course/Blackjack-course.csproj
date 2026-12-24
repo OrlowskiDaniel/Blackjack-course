@@ -47,6 +47,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Models\Card.cs" />
+    <Compile Include="Models\CardEffect.cs" />
     <Compile Include="Models\Dealer.cs" />
     <Compile Include="Models\Deck.cs" />
     <Compile Include="Forms\Form1.cs">
@@ -73,10 +74,12 @@
     <Compile Include="Progression\LevelReward.cs" />
     <Compile Include="Progression\RunState.cs" />
     <Compile Include="Progression\Shop.cs" />
+    <Compile Include="Progression\SpecialCards.cs" />
     <Compile Include="Progression\SpecialHands.cs" />
     <Compile Include="Progression\Stage.cs" />
     <Compile Include="Progression\StageCatalog.cs" />
     <Compile Include="Progression\TableRules.cs" />
+    <Compile Include="UI\CardArt.cs" />
     <Compile Include="UI\PixelAssets.cs" />
     <Compile Include="UI\PixelControls.cs">
       <SubType>Component</SubType>
@@ -322,6 +325,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\ui\JackpotPixel.ttf">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\ui\JackpotPixelSmall.ttf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <None Include="Resources\how_to_play_blackjack.png" />

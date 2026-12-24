@@ -90,6 +90,12 @@ namespace Blackjack_course
                 StartLevel();
             };
             shopScreen.Purchased += (s, e) => RefreshTable();
+            shopScreen.RemoveCardRequested += (s, e) => deckScreen.OpenRemove(TableSnapshot(), run);
+            deckScreen.CardRemoved += (s, e) =>
+            {
+                shopScreen.RefreshShop();
+                RefreshTable();
+            };
 
             ShowMenu();
         }
@@ -228,7 +234,7 @@ namespace Blackjack_course
             payoutAnimated = false;
             Level level = run.CurrentLevel;
 
-            table = new Table(shoeSize, 1, true, level.Rules, run.Chips, run.Specials);
+            table = new Table(shoeSize, 1, true, level.Rules, run.Chips, run.Specials, run.Deck);
             table.SetSoloBet(table.SoloBet);
             for (int i = 0; i < playerSeats.Length; i++)
                 playerSeats[i].Visible = i == 0;
@@ -356,7 +362,7 @@ namespace Blackjack_course
             if (table.State == GameState.Done && !payoutAnimated)
             {
                 payoutAnimated = true;
-                if (IsRunMode) outcome = run.RecordHand(table.Players[0].Chips);
+                if (IsRunMode) outcome = run.RecordHand(table.Players[0].Chips, table.Players[0].LastCoins);
                 for (int i = 0; i < table.Players.Count && i < playerSeats.Length; i++)
                     playerSeats[i].PlayMoneyEffect(table.Players[i].LastNet, table.Players[i].Chips);
             }
@@ -585,6 +591,7 @@ namespace Blackjack_course
                 if (keyData == Keys.Enter || keyData == Keys.Space) { shopScreen.Accept(); return true; }
                 if (keyData == Keys.Escape) { OpenPauseMenu(); return true; }
                 if (keyData == Keys.R) { shopScreen.Reroll(); return true; }
+                if (keyData == Keys.X) { shopScreen.RequestRemoveCard(); return true; }
                 return base.ProcessCmdKey(ref msg, keyData);
             }
             else if (gamePanel.Visible && table != null)

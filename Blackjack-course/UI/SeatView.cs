@@ -268,8 +268,10 @@ namespace Blackjack_course
                 Image img = i == hiddenIndex ? PixelAssets.CardBack : cards[i]?.CardImage;
                 if (img != null)
                     g.DrawImage(img, new Rectangle(x, y, cw, ch));
+                if (i != hiddenIndex && cards[i] != null)
+                    CardArt.DrawEffect(g, cards[i], x, y, PixelAssets.Scale);
 
-                // value changed by an item: tag in the corner that stays visible under the next card
+                // value changed by an item or a trap card: tag in the corner that stays visible under the next card
                 int bonus = cards[i]?.Bonus ?? 0;
                 if (bonus != 0 && i != hiddenIndex)
                 {
