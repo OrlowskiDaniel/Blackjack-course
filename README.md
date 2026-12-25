@@ -60,13 +60,15 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 
 
 ## Project structure
+
+```text
 Blackjack-course/
 ├── Forms/
-│   ├── Form1.cs (with its designer and resource files)
-│   └── HowToPlayForm.cs (with its designer and resource files)
+│   ├── Form1.cs          # with its designer and resource files
+│   └── HowToPlayForm.cs  # with its designer and resource files
 ├── Models/
 │   ├── Card.cs
-│   ├── CardEffect.cs (what a special card does)
+│   ├── CardEffect.cs     # what a special card does
 │   ├── Dealer.cs
 │   ├── Deck.cs
 │   ├── Hand.cs
@@ -74,31 +76,33 @@ Blackjack-course/
 │   ├── Shoe.cs
 │   └── Table.cs
 ├── UI/
-│   ├── PixelAssets.cs (asset loading, palette, drawing helpers)
-│   ├── PixelControls.cs (pixel buttons, panels, labels, steppers, countdown bar, chips, log)
-│   ├── CardArt.cs (frame and tag of special cards)
-│   ├── ItemSlots.cs (item slots on the table in run mode)
-│   ├── DeckView.cs (deck on the table and the "cards left" screen)
-│   ├── PauseMenu.cs (in-game menu overlay and "are you sure?" box)
-│   └── SeatView.cs (a seat: cards, hand value, bet chips, result badge)
-├── Properties/ (application settings and embedded resources)
+│   ├── PixelAssets.cs    # asset loading, palette, drawing helpers
+│   ├── PixelControls.cs  # pixel buttons, panels, labels, steppers, countdown bar, chips, log
+│   ├── CardArt.cs        # frame and tag of special cards
+│   ├── ItemSlots.cs      # item slots on the table in run mode
+│   ├── DeckView.cs       # deck on the table and the "cards left" screen
+│   ├── PauseMenu.cs      # in-game menu overlay and "are you sure?" box
+│   └── SeatView.cs       # a seat: cards, hand value, bet chips, result badge
+├── Properties/           # application settings and embedded resources
 ├── Resources/
 │   ├── cards/
 │   ├── chips/
-│   ├── items/ (item icons)
-│   ├── ui/ (table background, logo, pixel font)
+│   ├── items/            # item icons
+│   ├── ui/               # table background, logo, pixel font
 │   ├── gamescreenbg.png
 │   └── how_to_play_blackjack.png
 ├── App.config
 ├── Program.cs
 └── Blackjack-course.csproj
+```
 
 ## How to run
-Requirements
 
-Windows 10 or later
-Visual Studio 2022
-.NET Framework (Windows Forms)
+### Requirements
+
+- Windows 10 or later
+- Visual Studio 2022
+- .NET Framework (Windows Forms)
 
 ### Steps
 
@@ -146,6 +150,6 @@ Switch to testing branch. Launch the test panel from the main menu. Each button 
 
 ## Built with
 
-C# / .NET Framework
-Windows Forms (WinForms)
-Visual Studio 2022
+- C# / .NET Framework
+- Windows Forms (WinForms)
+- Visual Studio 2022
