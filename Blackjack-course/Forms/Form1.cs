@@ -9,7 +9,7 @@ namespace Blackjack_course
     public partial class Form1 : Form
     {
         private Table table;
-        private readonly int shoeSize = 8; // fixed for now, may become an item later
+        private readonly int shoeSize = 8; // solo and training, run mode has its own size (RunState.ShoeDecks)
         private int playerCount = 3;
         private bool isSoloMode;
 
@@ -28,7 +28,7 @@ namespace Blackjack_course
         // run mode: progress to the level goal, in the status panel
         private readonly PixelMeter goalMeter = new PixelMeter { Bounds = new Rectangle(16, 48, 308, 36) };
 
-        // run mode: buttons that open the multipliers and the run map
+        // run mode: buttons that open the multipliers and the levels of the stage
         private readonly PixelButton multipliersBtn = new PixelButton
         {
             Text = "MULTIPLIERS", Hint = "M", FaceColor = Pal.Purple, FontPixelSize = 18f, Bounds = new Rectangle(16, 218, 340, 62)
@@ -272,7 +272,7 @@ namespace Blackjack_course
             payoutAnimated = false;
             Level level = run.CurrentLevel;
 
-            table = new Table(shoeSize, 1, true, level.Rules, run.Chips, run.Specials, run.Deck);
+            table = new Table(RunState.ShoeDecks, 1, true, level.Rules, run.Chips, run.Specials, run.Deck);
             table.SetSoloBet(table.SoloBet);
             for (int i = 0; i < playerSeats.Length; i++)
                 playerSeats[i].Visible = i == 0;
@@ -593,7 +593,7 @@ namespace Blackjack_course
         // solo: the dealer's second card stays face down while you decide, unless a skill turned it over
         private bool HoleCardHidden => isSoloMode && table.State == GameState.PlayerTurns && !table.HoleCardRevealed;
 
-        // -- multipliers, run map and roulette (run mode) ----------
+        // -- multipliers, levels and roulette (run mode) ----------
 
         private bool CanOpenOverlay => IsRunMode && gamePanel.Visible && !pauseMenu.IsOpen && OpenOverlay == null;
 

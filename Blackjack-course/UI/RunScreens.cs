@@ -105,7 +105,7 @@ namespace Blackjack_course
         }
     }
 
-    // one level on the run map
+    // one level of the stage
     public class LevelCard : PixelControl
     {
         private Level level;
@@ -146,57 +146,53 @@ namespace Blackjack_course
         }
     }
 
-    // overlay with all levels of the run: what is cleared, where you are and what comes next
+    // overlay with the levels of one stage: what is cleared, where you are and what comes next.
+    // In the shop after a special level it already shows the next stage.
     public class LevelsScreen : OverlayScreen
     {
-        private const int CardHeight = 118;
-        private readonly PixelLabel subtitle;
+        private const int CardHeight = 118, SideMargin = 30, Gap = 12;
+        private readonly PixelLabel title, subtitle;
         private readonly List<LevelCard> cards = new List<LevelCard>();
 
-        public LevelsScreen() : base(new Size(1160, 580))
+        public LevelsScreen() : base(new Size(1044, 322))
         {
-            AddLabel("YOUR RUN", 32f, Pal.Gold, new Rectangle(20, 16, 1120, 44));
-            subtitle = AddLabel("", 14f, Pal.Cream, new Rectangle(20, 62, 1120, 24));
-            AddCloseButton(new Rectangle(460, 502, 240, 54));
+            title = AddLabel("", 32f, Pal.Gold, new Rectangle(20, 16, 1004, 44));
+            subtitle = AddLabel("", 14f, Pal.Cream, new Rectangle(20, 62, 1004, 24));
+            AddCloseButton(new Rectangle(402, 244, 240, 54));
         }
 
         public void Open(Bitmap snapshot, RunState run)
         {
-            BuildCards(run.Stages);
-            bool cleared = run.LastReward != null; // in the shop the current level is already done
-            Level next = run.NextLevel;
-            subtitle.Text = next == null ? "THIS IS THE LAST LEVEL"
-                : $"NEXT: {next.Name} - WIN ${next.TargetProfit} IN {next.HandLimit} HANDS";
+            Stage stage = run.Stages.First(s => s.Levels.Contains(run.UpcomingLevel));
+            bool inShop = run.LastReward != null; // the current level is already done
+            title.Text = $"STAGE {stage.Number} OF {run.StageCount}";
+            subtitle.Text = $"WINS PAY X{stage.Multiplier:0.##} IN THIS STAGE";
 
-            List<Level> levels = run.Stages.SelectMany(s => s.Levels).ToList();
-            int current = levels.IndexOf(run.CurrentLevel);
-            for (int i = 0; i < levels.Count; i++)
+            BuildCards(stage);
+            int upcoming = stage.Levels.IndexOf(run.UpcomingLevel);
+            for (int i = 0; i < cards.Count; i++)
             {
-                if (i < current || (i == current && cleared)) cards[i].Show(levels[i], "CLEARED", Pal.Green);
-                else if (i == current) cards[i].Show(levels[i], "NOW", Pal.Gold);
-                else if (i == current + 1) cards[i].Show(levels[i], "NEXT", Pal.Orange);
-                else cards[i].Show(levels[i], "", Pal.PanelBorder);
+                Level level = stage.Levels[i];
+                if (i < upcoming) cards[i].Show(level, "CLEARED", Pal.Green);
+                else if (i == upcoming && !inShop) cards[i].Show(level, "NOW", Pal.Gold);
+                else if (level == run.NextLevel) cards[i].Show(level, "NEXT", Pal.Orange);
+                else cards[i].Show(level, "", Pal.PanelBorder);
             }
             ShowWindow(snapshot);
         }
 
-        // one row for every stage, the special level is the widest card
-        private void BuildCards(IReadOnlyList<Stage> stages)
+        // side by side, the special level is the widest card
+        private void BuildCards(Stage stage)
         {
-            if (cards.Count > 0) return;
-            for (int row = 0; row < stages.Count; row++)
+            foreach (LevelCard old in cards) old.Dispose(); // also takes it off the window
+            cards.Clear();
+            int x = SideMargin;
+            foreach (Level level in stage.Levels)
             {
-                int y = 100 + row * (CardHeight + 12);
-                AddLabel($"STAGE {stages[row].Number}", 16f, Pal.Gold, new Rectangle(24, y + 24, 120, 28), ContentAlignment.MiddleLeft);
-                AddLabel($"WINS X{stages[row].Multiplier:0.##}", 12f, Pal.Muted, new Rectangle(24, y + 54, 120, 24), ContentAlignment.MiddleLeft);
-                int x = 150;
-                foreach (Level level in stages[row].Levels)
-                {
-                    var card = new LevelCard { Bounds = new Rectangle(x, y, level.IsSpecial ? 420 : 270, CardHeight) };
-                    x += card.Width + 12;
-                    cards.Add(card);
-                    Window.Controls.Add(card);
-                }
+                var card = new LevelCard { Bounds = new Rectangle(x, 104, level.IsSpecial ? 420 : 270, CardHeight) };
+                x += card.Width + Gap;
+                cards.Add(card);
+                Window.Controls.Add(card);
             }
         }
     }

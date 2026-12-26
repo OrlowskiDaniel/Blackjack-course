@@ -27,6 +27,9 @@ namespace Blackjack_course
         // The shoe on the table is filled with copies of it.
         public Deck Deck { get; } = new Deck();
 
+        // how many copies of the deck are in the shoe
+        public const int ShoeDecks = 2;
+
         // removing cards in the shop: costs more every time, back to the base price in the next shop
         public const int MinDeckSize = 30;
         public int RemovalsThisShop { get; private set; }
