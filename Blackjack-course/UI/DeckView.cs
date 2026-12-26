@@ -208,10 +208,8 @@ namespace Blackjack_course
 
     // full-window overlay that shows which cards are still in the deck.
     // In the shop it is used to pick the cards to remove (OpenRemove).
-    public class DeckScreen : Panel
+    public class DeckScreen : OverlayScreen
     {
-        private Bitmap backdrop;
-        private readonly PixelPanel window = new PixelPanel { AccentColor = Pal.Gold, Size = new Size(1000, 610) };
         private readonly PixelLabel title = new PixelLabel
         {
             Text = "YOUR DECK", FontPixelSize = 32f, ForeColor = Pal.Gold,
@@ -222,10 +220,7 @@ namespace Blackjack_course
             FontPixelSize = 14f, Bounds = new Rectangle(20, 62, 960, 24), TextAlign = ContentAlignment.MiddleCenter
         };
         private readonly DeckGrid grid = new DeckGrid();
-        private readonly PixelButton closeBtn = new PixelButton
-        {
-            Text = "CLOSE", Hint = "ESC", FaceColor = Pal.Green, FontPixelSize = 18f, Bounds = new Rectangle(380, 536, 240, 54)
-        };
+        private readonly PixelButton closeBtn;
 
         private RunState removeRun; // set while removing cards in the shop, otherwise null
         private string infoText = "";
@@ -233,24 +228,14 @@ namespace Blackjack_course
         // fired after a card was removed and paid for
         public event EventHandler CardRemoved;
 
-        public bool IsOpen => Visible;
-
-        public DeckScreen()
+        public DeckScreen() : base(new Size(1000, 610))
         {
-            SetStyle(ControlStyles.OptimizedDoubleBuffer |
-                     ControlStyles.AllPaintingInWmPaint |
-                     ControlStyles.UserPaint, true);
-            BackColor = Pal.Ink;
-            Visible = false;
-
-            grid.Location = new Point((window.Width - grid.Width) / 2, 100);
-            window.Controls.AddRange(new Control[] { title, info, grid, closeBtn });
-            Controls.Add(window);
+            grid.Location = new Point((Window.Width - grid.Width) / 2, 100);
+            Window.Controls.AddRange(new Control[] { title, info, grid });
+            closeBtn = AddCloseButton(new Rectangle(380, 536, 240, 54));
 
             grid.HoverChanged += (s, e) => UpdateInfo();
             grid.CardClicked += (s, card) => RemoveCard(card);
-            closeBtn.Click += (s, e) => Close();
-            Click += (s, e) => Close(); // clicking next to the window also closes it
         }
 
         // faceDown = cards on the table the player can't see yet. They are counted as
@@ -277,10 +262,8 @@ namespace Blackjack_course
 
         private void ShowWindow(Bitmap snapshot, IEnumerable<Card> cards)
         {
-            SetBackdrop(snapshot);
             SetCards(cards);
-            Visible = true;
-            BringToFront();
+            ShowWindow(snapshot);
         }
 
         private void SetCards(IEnumerable<Card> cards)
@@ -288,7 +271,7 @@ namespace Blackjack_course
             grid.SetCards(cards);
             // the window grows when there is a row of special cards
             closeBtn.Top = grid.Bottom + 28;
-            window.Height = closeBtn.Bottom + 20;
+            Window.Height = closeBtn.Bottom + 20;
             CenterWindow();
             UpdateInfo();
         }
@@ -317,39 +300,6 @@ namespace Blackjack_course
             bool special = card?.Effect != null;
             info.Text = special ? $"{card.Title}: {card.Effect.Description}" : infoText;
             info.ForeColor = special ? Pal.Gold : Pal.Cream;
-        }
-
-        public void Close() => Visible = false;
-
-        private void CenterWindow() =>
-            window.Location = new Point((Width - window.Width) / 2, (Height - window.Height) / 2);
-
-        protected override void OnResize(EventArgs e)
-        {
-            base.OnResize(e);
-            CenterWindow();
-        }
-
-        private void SetBackdrop(Bitmap snapshot)
-        {
-            backdrop?.Dispose();
-            backdrop = snapshot;
-            using (var g = Graphics.FromImage(backdrop))
-            using (var dim = new SolidBrush(Color.FromArgb(170, 12, 10, 20)))
-                g.FillRectangle(dim, 0, 0, backdrop.Width, backdrop.Height);
-            Invalidate();
-        }
-
-        protected override void OnPaintBackground(PaintEventArgs e)
-        {
-            if (backdrop != null) e.Graphics.DrawImageUnscaled(backdrop, 0, 0);
-            else base.OnPaintBackground(e);
-        }
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) backdrop?.Dispose();
-            base.Dispose(disposing);
         }
     }
 }

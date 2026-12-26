@@ -11,12 +11,13 @@ namespace Blackjack_course
     // 2. shop: spend coins                 -> button to the next level
     //
     // shop page layout (1280 x 720):
+    //   [MULTIPLIERS] [LEVEL INFO]
     //   +-------------------- SHOP --------------- COINS: 6 -+
     //   | ITEMS (rerollable)   [REROLL]  | SKILLS (fixed)    |
     //   |  [slot] [slot] [slot]          |  [slot]           |
     //   |--------------------------------|  [slot]           |
-    //   | CARD VAULT (fixed)             |-------------------|
-    //   |  [card]   [card]               | [REMOVE A CARD]   |
+    //   | CARD VAULT (fixed)             |  [LUCKY ROULETTE] |
+    //   |  [card]   [card]               |  [REMOVE A CARD]  |
     //   +-------------- [ NEXT LEVEL ] ----------------------+
     public class ShopScreen : Panel
     {
@@ -49,6 +50,10 @@ namespace Blackjack_course
         private readonly PixelLabel deckSizeLabel = new PixelLabel();
         private readonly PixelButton rerollBtn = new PixelButton();
         private readonly PixelButton removeBtn = new PixelButton();
+        private readonly PixelButton multipliersBtn = new PixelButton();
+        private readonly PixelButton levelsBtn = new PixelButton();
+        private readonly PixelPanel roulettePanel = new PixelPanel();
+        private readonly PixelButton rouletteBtn = new PixelButton();
         private readonly PixelButton continueBtn = new PixelButton();
 
         private string levelTitle, levelSubtitle;
@@ -59,6 +64,10 @@ namespace Blackjack_course
         public event EventHandler Purchased;
         // the player wants to pick a card to remove from the deck
         public event EventHandler RemoveCardRequested;
+        // buttons that open an overlay over the shop
+        public event EventHandler RouletteRequested;
+        public event EventHandler MultipliersRequested;
+        public event EventHandler LevelsRequested;
 
         public bool IsOpen => Visible;
 
@@ -80,12 +89,13 @@ namespace Blackjack_course
             vaultShelf = new ShopShelf("CARD VAULT", "SPECIAL CARDS FOR YOUR DECK - DOES NOT REROLL", Pal.Blue, ShopSection.Vault, true,
                 new Rectangle(24, 422, 776, 188));
             skillsShelf = new ShopShelf("SKILLS", "KEPT FOR THE WHOLE RUN", Pal.Purple, ShopSection.Skills, true,
-                new Rectangle(816, 96, 440, 350));
+                new Rectangle(816, 96, 440, 300));
             BuildShopPage();
 
             Controls.AddRange(new Control[] { titleLabel, subtitleLabel, rewardCard, toShopBtn });
             Controls.AddRange(shopPage);
-            shopCoinsLabel.BringToFront(); // the title is as wide as the window and would cover it
+            // the title is as wide as the window and would cover these
+            foreach (Control c in new Control[] { shopCoinsLabel, multipliersBtn, levelsBtn }) c.BringToFront();
         }
 
         // -- building --------------------------------------------
@@ -134,16 +144,34 @@ namespace Blackjack_course
 
             // pay to take a card out of your deck, the card is picked on the deck screen
             removePanel.AccentColor = Pal.Red;
-            removePanel.Bounds = new Rectangle(816, 458, 440, 152);
+            removePanel.Bounds = new Rectangle(816, 516, 440, 94);
             var removeHeader = new PixelLabel();
-            Setup(removeHeader, "YOUR DECK", 20f, new Rectangle(18, 14, 200, 30), Pal.Red, ContentAlignment.MiddleLeft);
-            Setup(deckSizeLabel, "", 14f, new Rectangle(220, 14, 202, 30), Pal.Cream, ContentAlignment.MiddleRight);
+            Setup(removeHeader, "DECK", 16f, new Rectangle(18, 18, 100, 28), Pal.Red, ContentAlignment.MiddleLeft);
+            Setup(deckSizeLabel, "", 12f, new Rectangle(18, 48, 100, 24), Pal.Cream, ContentAlignment.MiddleLeft);
             removeBtn.FaceColor = Pal.Red;
-            removeBtn.FontPixelSize = 20f;
+            removeBtn.FontPixelSize = 16f;
             removeBtn.Hint = "X";
-            removeBtn.Bounds = new Rectangle(18, 56, 404, 76);
+            removeBtn.Bounds = new Rectangle(122, 16, 302, 62);
             removeBtn.Click += (s, e) => RequestRemoveCard();
             removePanel.Controls.AddRange(new Control[] { removeHeader, deckSizeLabel, removeBtn });
+
+            // spin the wheel for a random upgrade
+            roulettePanel.AccentColor = Pal.Orange;
+            roulettePanel.Bounds = new Rectangle(816, 408, 440, 96);
+            roulettePanel.Paint += (s, e) =>
+                PixelAssets.DrawScaled(e.Graphics, PixelAssets.Load("roulette/icon.png"), 32, 16);
+            rouletteBtn.FaceColor = Pal.Orange;
+            rouletteBtn.FontPixelSize = 16f;
+            rouletteBtn.Hint = "S";
+            rouletteBtn.Text = "LUCKY ROULETTE";
+            rouletteBtn.Bounds = new Rectangle(122, 17, 302, 62);
+            rouletteBtn.Click += (s, e) => RouletteRequested?.Invoke(this, EventArgs.Empty);
+            roulettePanel.Controls.Add(rouletteBtn);
+
+            SetupTopButton(multipliersBtn, "MULTIPLIERS", "M", Pal.Purple, 24);
+            multipliersBtn.Click += (s, e) => MultipliersRequested?.Invoke(this, EventArgs.Empty);
+            SetupTopButton(levelsBtn, "LEVEL INFO", "N", Pal.Blue, 254);
+            levelsBtn.Click += (s, e) => LevelsRequested?.Invoke(this, EventArgs.Empty);
 
             SetupBigButton(continueBtn, "NEXT LEVEL", Pal.Green);
             continueBtn.Top = 630;
@@ -152,10 +180,20 @@ namespace Blackjack_course
             foreach (ShopShelf shelf in Shelves)
                 shelf.BuyClicked += (s, offer) => Buy(offer);
 
-            shopPage = new Control[] { shopCoinsLabel, itemsShelf, vaultShelf, skillsShelf, removePanel, continueBtn };
+            shopPage = new Control[] { shopCoinsLabel, itemsShelf, vaultShelf, skillsShelf, roulettePanel, removePanel,
+                multipliersBtn, levelsBtn, continueBtn };
         }
 
         private IEnumerable<ShopShelf> Shelves => new[] { itemsShelf, vaultShelf, skillsShelf };
+
+        private static void SetupTopButton(PixelButton button, string text, string key, Color color, int x)
+        {
+            button.Text = text;
+            button.FaceColor = color;
+            button.FontPixelSize = 16f;
+            button.Hint = key;
+            button.Bounds = new Rectangle(x, 28, 220, 52);
+        }
 
         private static void SetupBigButton(PixelButton button, string text, Color color)
         {
@@ -286,7 +324,7 @@ namespace Blackjack_course
             if (backdrop != null)
             {
                 using (var g = Graphics.FromImage(backdrop))
-                using (var dim = new SolidBrush(Color.FromArgb(200, 12, 10, 20)))
+                using (var dim = new SolidBrush(Color.FromArgb(235, 12, 10, 20)))
                     g.FillRectangle(dim, 0, 0, backdrop.Width, backdrop.Height);
             }
             Invalidate(true);
@@ -308,7 +346,7 @@ namespace Blackjack_course
     // one shelf of the shop: a header with a tag ("REROLLABLE", "FIXED") and its slots
     public class ShopShelf : PixelPanel
     {
-        private const int HeaderHeight = 64;
+        private const int HeaderHeight = 62;
         private readonly ShopSection section;
         private readonly ShopSlot[] slots;
         private readonly string tag;
@@ -420,12 +458,12 @@ namespace Blackjack_course
         private void LayoutWide()
         {
             int textW = Width - 92 - 12;
-            int top = (Height - 96) / 2;
+            int top = (Height - 90) / 2;
             Place(iconLabel, 32f, new Rectangle(12, 0, 70, Height), ContentAlignment.MiddleCenter);
-            Place(nameLabel, 16f, new Rectangle(92, top, textW, 22), ContentAlignment.MiddleLeft);
-            Place(line1Label, 12f, new Rectangle(92, top + 23, textW, 18), ContentAlignment.MiddleLeft);
-            Place(line2Label, 12f, new Rectangle(92, top + 41, textW, 18), ContentAlignment.MiddleLeft);
-            buyBtn.Bounds = new Rectangle(92, top + 62, textW, 34);
+            Place(nameLabel, 16f, new Rectangle(92, top, textW, 20), ContentAlignment.MiddleLeft);
+            Place(line1Label, 12f, new Rectangle(92, top + 20, textW, 18), ContentAlignment.MiddleLeft);
+            Place(line2Label, 12f, new Rectangle(92, top + 37, textW, 18), ContentAlignment.MiddleLeft);
+            buyBtn.Bounds = new Rectangle(92, top + 57, textW, 33);
         }
 
         private static void Place(PixelLabel label, float size, Rectangle bounds, ContentAlignment align)

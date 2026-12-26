@@ -35,13 +35,15 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
 - How to Play reference - in-app image guide accessible from the main menu and the pause menu
 - Pause menu - MENU button in the top-right corner or ESC: resume, rules, table settings, new game (asks before resetting your run), main menu, quit
-- Keyboard shortcuts - H hit, S stand, 1-3 use item, Q / W / E use skill, SPACE deal / place bet / skip the countdown, D deck, ESC menu
+- Keyboard shortcuts - H hit, S stand, 1-3 use item, Q / W / E use skill, SPACE deal / place bet / skip the countdown, D deck, M multipliers, N next level, ESC menu
 - Visible deck - the deck lies on the table and gets thinner as cards are drawn; click it (or press D) to see how many of each card are left. Face-down cards still count as unseen, so the deck never gives away the dealer's hole card
 - Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
 - Chip betting in Solo Blackjack - click $1 / $5 / $25 / $100 / $500 chips to build your bet, bets show as chip stacks on the table
 - Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost, plus a money animation (floating +$ / -$, coins bursting out on a win, the lost bet dropping away on a loss, the bank counting to its new amount)
 - Special hands in Run Mode - blackjack x1.5, 21 x1.25, five cards x2, flush x1.5, 777 x3 multiply the win and stack with each other; push returns the bet x1. The values live in Progression/SpecialHands.cs and can be buffed during a run
+- Multipliers and next level buttons in Run Mode - on the table and in the shop. MULTIPLIERS (M) lists every multiplier of the run with its current value, NEXT LEVEL (N, called LEVEL INFO in the shop) shows the whole run: cleared levels, where you are, and the goal and special rule of every level that is coming
+- Lucky roulette in Run Mode - spin the wheel in the shop (button or S) to upgrade a random stat for the rest of the run: blackjack, 21, 5 cards or flush +x0.25, 777 +x0.5, push +x0.1, every win +x0.1, or luck. Every point of luck gives a 10% chance that a spin counts double. The first spin costs 3 coins, every next one in the same shop 1 more. Pockets and prices live in Progression/Roulette.cs
 - Item slots in Run Mode - buy single-use items in the shop and keep up to 3 of them between levels. On your turn, click a slot (or press 1 / 2 / 3) to change the value of your last card by +1 to +3 or -1 to -3; the slot shows your new total first, and an item that would bust you can't be used. Items, prices and icons live in Progression/Items.cs
 - Special cards in Run Mode - the shop's card vault sells 2 random special cards after every level. They go into your deck for the rest of the run and only work in your hand, not the dealer's (except the trap):
 
@@ -103,6 +105,9 @@ Blackjack-course/
 │   ├── CardArt.cs        # frame and tag of special cards
 │   ├── ItemSlots.cs      # item slots on the table in run mode
 │   ├── SkillSlots.cs     # active skills on the table in run mode
+│   ├── OverlayScreen.cs  # base of the windows that open over the table
+│   ├── RunScreens.cs     # multipliers and run map (next level) windows
+│   ├── RouletteScreen.cs # the roulette wheel in the shop
 │   ├── DeckView.cs       # deck on the table and the "cards left" screen
 │   ├── PauseMenu.cs      # in-game menu overlay and "are you sure?" box
 │   └── SeatView.cs       # a seat: cards, hand value, bet chips, result badge
@@ -111,6 +116,7 @@ Blackjack-course/
 │   ├── cards/
 │   ├── chips/
 │   ├── items/            # item icons
+│   ├── roulette/         # roulette wheel and icon
 │   ├── ui/               # table background, logo, pixel font
 │   ├── gamescreenbg.png
 │   └── how_to_play_blackjack.png

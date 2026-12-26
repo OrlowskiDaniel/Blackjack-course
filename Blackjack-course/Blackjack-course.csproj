@@ -98,6 +98,15 @@
     <Compile Include="UI\ItemSlots.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="UI\OverlayScreen.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\RunScreens.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\RouletteScreen.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="UI\SkillSlots.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -318,6 +327,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\backgrounds\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\roulette\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\items\*.png">

@@ -25,10 +25,25 @@ namespace Blackjack_course
             Bounds = new Rectangle(16, 10, 310, 32), FontPixelSize = 16f, ForeColor = Pal.Gold
         };
 
-        // run mode: list of the special hand multipliers, left of the player's seat
-        private readonly PixelPanel specialsPanel = new PixelPanel { AccentColor = Pal.Purple, Bounds = new Rectangle(16, 216, 340, 272) };
-        private readonly List<PixelLabel> specialNames = new List<PixelLabel>();
-        private readonly List<PixelLabel> specialValues = new List<PixelLabel>();
+        // run mode: progress to the level goal, in the status panel
+        private readonly PixelMeter goalMeter = new PixelMeter { Bounds = new Rectangle(16, 48, 308, 36) };
+
+        // run mode: buttons that open the multipliers and the run map
+        private readonly PixelButton multipliersBtn = new PixelButton
+        {
+            Text = "MULTIPLIERS", Hint = "M", FaceColor = Pal.Purple, FontPixelSize = 18f, Bounds = new Rectangle(16, 218, 340, 62)
+        };
+        private readonly PixelButton levelsBtn = new PixelButton
+        {
+            Text = "NEXT LEVEL", Hint = "N", FaceColor = Pal.Blue, FontPixelSize = 18f, Bounds = new Rectangle(16, 288, 340, 62)
+        };
+        private readonly MultipliersScreen multipliersScreen = new MultipliersScreen();
+        private readonly LevelsScreen levelsScreen = new LevelsScreen();
+        private readonly RouletteScreen rouletteScreen = new RouletteScreen();
+
+        // every overlay that can lie over the table or the shop, only one is open at a time
+        private readonly OverlayScreen[] overlays;
+        private OverlayScreen OpenOverlay => overlays.FirstOrDefault(o => o.IsOpen);
 
         // run mode: the bought items, between the menu button and the deck
         private readonly ItemSlotsPanel itemsPanel = new ItemSlotsPanel { Location = new Point(920, 92) };
@@ -38,7 +53,7 @@ namespace Blackjack_course
 
         // the deck on the table, click it to see which cards are left
         private readonly DeckPile deckPile = new DeckPile();
-        private readonly DeckScreen deckScreen = new DeckScreen { Dock = DockStyle.Fill };
+        private readonly DeckScreen deckScreen = new DeckScreen();
 
         private readonly SeatView[] playerSeats;
         private readonly ChipButton[] chipButtons;
@@ -64,6 +79,8 @@ namespace Blackjack_course
             playerSeats = new[] { player1Seat, player2Seat, player3Seat };
             chipButtons = new[] { chip1Btn, chip5Btn, chip25Btn, chip100Btn, chip500Btn };
 
+            overlays = new OverlayScreen[] { deckScreen, multipliersScreen, levelsScreen, rouletteScreen };
+
             flowTimer.Tick += flowTimer_Tick;
             flowTimer.Start();
 
@@ -79,14 +96,18 @@ namespace Blackjack_course
 
             coinsPanel.Controls.Add(coinsLabel);
             gamePanel.Controls.Add(coinsPanel);
-            BuildSpecialsPanel();
+            statusPanel.Controls.Add(goalMeter);
+            multipliersBtn.Click += (s, e) => OpenMultipliers();
+            levelsBtn.Click += (s, e) => OpenLevels();
+            gamePanel.Controls.Add(multipliersBtn);
+            gamePanel.Controls.Add(levelsBtn);
             itemsPanel.SlotClicked += (s, slot) => UseItem(slot);
             gamePanel.Controls.Add(itemsPanel);
             skillsPanel.SlotClicked += (s, slot) => UseSkill(slot);
             gamePanel.Controls.Add(skillsPanel);
             deckPile.Click += (s, e) => OpenDeckScreen();
             gamePanel.Controls.Add(deckPile);
-            tableBg.Controls.Add(deckScreen);
+            tableBg.Controls.AddRange(overlays);
             tableBg.Controls.Add(shopScreen);
             shopScreen.ContinueRequested += (s, e) =>
             {
@@ -96,6 +117,14 @@ namespace Blackjack_course
             };
             shopScreen.Purchased += (s, e) => RefreshTable();
             shopScreen.RemoveCardRequested += (s, e) => deckScreen.OpenRemove(TableSnapshot(), run);
+            shopScreen.RouletteRequested += (s, e) => OpenRoulette();
+            shopScreen.MultipliersRequested += (s, e) => OpenMultipliers();
+            shopScreen.LevelsRequested += (s, e) => OpenLevels();
+            rouletteScreen.Spun += (s, e) =>
+            {
+                shopScreen.RefreshShop();
+                RefreshTable();
+            };
             deckScreen.CardRemoved += (s, e) =>
             {
                 shopScreen.RefreshShop();
@@ -165,7 +194,8 @@ namespace Blackjack_course
             player1Seat.Left = isSoloMode ? 438 : 16;
             chipTray.Visible = isSoloMode;
             coinsPanel.Visible = IsRunMode;
-            specialsPanel.Visible = IsRunMode;
+            multipliersBtn.Visible = levelsBtn.Visible = goalMeter.Visible = IsRunMode;
+            gameStateLabel.Visible = !IsRunMode; // the goal bar is in its place
             itemsPanel.Visible = IsRunMode;
             skillsPanel.Visible = IsRunMode;
             controlLabel.Text = isSoloMode ? "YOUR MOVE" : "DEALER CONTROLS";
@@ -471,8 +501,8 @@ namespace Blackjack_course
 
         private void flowTimer_Tick(object sender, EventArgs e)
         {
-            // the countdown waits while the menu or the deck is open
-            if (autoStep == AutoStep.None || !gamePanel.Visible || pauseMenu.IsOpen || deckScreen.IsOpen) return;
+            // the countdown waits while the menu or an overlay is open
+            if (autoStep == AutoStep.None || !gamePanel.Visible || pauseMenu.IsOpen || OpenOverlay != null) return;
             autoLeftMs -= TickMs;
             if (autoLeftMs <= 0) RunAutoStep();
             else UpdateMeter();
@@ -556,12 +586,31 @@ namespace Blackjack_course
 
         private void OpenDeckScreen()
         {
-            if (table == null || !gamePanel.Visible || pauseMenu.IsOpen || shopScreen.IsOpen || deckScreen.IsOpen) return;
+            if (table == null || !gamePanel.Visible || pauseMenu.IsOpen || shopScreen.IsOpen || OpenOverlay != null) return;
             deckScreen.Open(TableSnapshot(), table.RemainingCards, FaceDownCards());
         }
 
         // solo: the dealer's second card stays face down while you decide, unless a skill turned it over
         private bool HoleCardHidden => isSoloMode && table.State == GameState.PlayerTurns && !table.HoleCardRevealed;
+
+        // -- multipliers, run map and roulette (run mode) ----------
+
+        private bool CanOpenOverlay => IsRunMode && gamePanel.Visible && !pauseMenu.IsOpen && OpenOverlay == null;
+
+        private void OpenMultipliers()
+        {
+            if (CanOpenOverlay) multipliersScreen.Open(TableSnapshot(), run);
+        }
+
+        private void OpenLevels()
+        {
+            if (CanOpenOverlay) levelsScreen.Open(TableSnapshot(), run);
+        }
+
+        private void OpenRoulette()
+        {
+            if (CanOpenOverlay && shopScreen.OnShopPage) rouletteScreen.Open(TableSnapshot(), run);
+        }
 
         // cards on the table that are drawn face down right now (same rules as RefreshTable)
         private List<Card> FaceDownCards()
@@ -592,7 +641,7 @@ namespace Blackjack_course
             return bmp;
         }
 
-        // keyboard: ESC menu, D deck, H hit, S stand, 1-3 use item, Q/W/E use skill, SPACE/ENTER deal or skip the countdown
+        // keyboard: ESC menu, D deck, M multipliers, N next level, H hit, S stand, 1-3 use item, Q/W/E use skill, SPACE/ENTER deal or skip the countdown
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (pauseMenu.IsOpen)
@@ -600,13 +649,14 @@ namespace Blackjack_course
                 if (keyData == Keys.Escape) { pauseMenu.Back(); return true; }
                 if (keyData == Keys.Enter) { pauseMenu.Accept(); return true; }
             }
-            else if (deckScreen.IsOpen)
+            else if (OpenOverlay != null)
             {
-                if (keyData == Keys.Escape || keyData == Keys.D || keyData == Keys.Enter || keyData == Keys.Space)
-                {
-                    deckScreen.Close();
-                    return true;
-                }
+                OverlayScreen overlay = OpenOverlay;
+                // the key that opened it also closes it
+                bool sameKey = (keyData == Keys.D && overlay == deckScreen) || (keyData == Keys.M && overlay == multipliersScreen) ||
+                               (keyData == Keys.N && overlay == levelsScreen);
+                if (keyData == Keys.Escape || sameKey) { overlay.Close(); return true; }
+                if (keyData == Keys.Enter || keyData == Keys.Space) { overlay.Accept(); return true; }
             }
             else if (shopScreen.IsOpen)
             {
@@ -614,6 +664,12 @@ namespace Blackjack_course
                 if (keyData == Keys.Escape) { OpenPauseMenu(); return true; }
                 if (keyData == Keys.R) { shopScreen.Reroll(); return true; }
                 if (keyData == Keys.X) { shopScreen.RequestRemoveCard(); return true; }
+                if (shopScreen.OnShopPage)
+                {
+                    if (keyData == Keys.M) { OpenMultipliers(); return true; }
+                    if (keyData == Keys.N) { OpenLevels(); return true; }
+                    if (keyData == Keys.S) { OpenRoulette(); return true; }
+                }
                 return base.ProcessCmdKey(ref msg, keyData);
             }
             else if (gamePanel.Visible && table != null)
@@ -626,6 +682,8 @@ namespace Blackjack_course
                     case Keys.D:
                         OpenDeckScreen();
                         return true;
+                    case Keys.M: OpenMultipliers(); return true;
+                    case Keys.N: OpenLevels(); return true;
                     case Keys.H:
                         dealerHitBtn_Click(this, EventArgs.Empty);
                         return true;
@@ -686,10 +744,11 @@ namespace Blackjack_course
                 int profit = table.Players[0].Chips + table.Players[0].CurrentBet - run.ChipsAtLevelStart;
                 modeLabel.Text = $"STAGE {run.CurrentStage.Number} - {LevelTitle(level)}";
                 modeLabel.ForeColor = level.IsSpecial ? Pal.Red : Pal.Gold;
-                gameStateLabel.Text = $"GOAL: ${Math.Max(0, profit)} / ${level.TargetProfit}";
+                goalMeter.Text = $"GOAL: ${Math.Max(0, profit)} / ${level.TargetProfit}";
+                goalMeter.Progress = (float)profit / level.TargetProfit;
+                goalMeter.BarColor = profit >= level.TargetProfit ? Pal.Green : Pal.Orange;
                 shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{table.WinMultiplier:0.##}";
                 coinsLabel.Text = $"COINS: {run.Coins}   CLEAR: +{level.CoinReward}";
-                RefreshSpecials();
                 itemsPanel.Show(run, table);
                 skillsPanel.Show(run, table);
             }
@@ -740,47 +799,6 @@ namespace Blackjack_course
 
             UpdateButtons();
             UpdateMeter();
-        }
-
-        // -- special hand multipliers (run mode) ---------------------
-
-        private void BuildSpecialsPanel()
-        {
-            specialsPanel.Controls.Add(new PixelLabel
-            {
-                Text = "SPECIAL HANDS", FontPixelSize = 16f, ForeColor = Pal.Purple, Bounds = new Rectangle(16, 12, 310, 28)
-            });
-            int count = new SpecialHandStats().All.Count;
-            for (int i = 0; i < count; i++)
-            {
-                int y = 48 + i * 34;
-                var name = new PixelLabel { FontPixelSize = 14f, Bounds = new Rectangle(16, y, 200, 28) };
-                var value = new PixelLabel
-                {
-                    FontPixelSize = 14f, Bounds = new Rectangle(220, y, 104, 28), TextAlign = ContentAlignment.MiddleRight
-                };
-                specialNames.Add(name);
-                specialValues.Add(value);
-                specialsPanel.Controls.Add(name);
-                specialsPanel.Controls.Add(value);
-            }
-            gamePanel.Controls.Add(specialsPanel);
-        }
-
-        // shows the current values: buffed ones are green, the ones that just counted are gold
-        private void RefreshSpecials()
-        {
-            List<SpecialHandStat> scored = table.Players[0].LastSpecials;
-            for (int i = 0; i < specialNames.Count; i++)
-            {
-                SpecialHandStat stat = run.Specials.All[i];
-                bool disabled = stat.Kind == SpecialHand.Push && table.Rules.PushLoses;
-                bool active = table.State == GameState.Done && scored.Contains(stat);
-                specialNames[i].Text = stat.Name;
-                specialNames[i].ForeColor = active ? Pal.Gold : Pal.Cream;
-                specialValues[i].Text = disabled ? "LOSES" : $"X{stat.Multiplier:0.##}";
-                specialValues[i].ForeColor = disabled ? Pal.Red : active ? Pal.Gold : stat.Bonus > 0 ? Pal.Green : Pal.Cream;
-            }
         }
 
         // name of the best special hand of the last win, or the given text for a plain win
