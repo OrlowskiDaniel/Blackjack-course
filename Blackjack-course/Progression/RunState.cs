@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -50,6 +51,13 @@ namespace Blackjack_course
         public IReadOnlyList<PassiveSkill> Passives => passives;
         private int SkillUsesPerRound => 1 + passives.Sum(p => p.ExtraSkillUses);
 
+        // lucky roulette in the shop: costs more every spin, back to the base price in the next shop
+        public int Luck { get; private set; }
+        public int LuckChance => Math.Min(100, Luck * Roulette.LuckChancePerPoint);
+        public int SpinsThisShop { get; private set; }
+        public int SpinCost => Roulette.SpinBaseCost + SpinsThisShop;
+        public bool CanSpin => Coins >= SpinCost;
+
         // set when the current level is cleared: what it paid and what the shop sells after it
         public LevelReward LastReward { get; private set; }
         public List<ShopOffer> ShopOffers { get; private set; } = new List<ShopOffer>();
@@ -61,6 +69,13 @@ namespace Blackjack_course
         public Stage CurrentStage => stages[StageIndex];
         public Level CurrentLevel => CurrentStage.Levels[LevelIndex];
         public int StageCount => stages.Count;
+        public IReadOnlyList<Stage> Stages => stages;
+
+        // the level after the current one, null when this is the last
+        public Level NextLevel => stages.SelectMany(s => s.Levels).SkipWhile(l => l != CurrentLevel).Skip(1).FirstOrDefault();
+
+        // the level you play now, or the next one when you are already in the shop
+        public Level UpcomingLevel => LastReward != null ? NextLevel ?? CurrentLevel : CurrentLevel;
 
         public int LevelProfit => Chips - ChipsAtLevelStart;
         public int HandsLeft => CurrentLevel.HandLimit - HandsPlayed;
@@ -94,6 +109,7 @@ namespace Blackjack_course
             ShopOffers = Shop.RollOffers(this);
             RerollsThisShop = 0;
             RemovalsThisShop = 0;
+            SpinsThisShop = 0;
             return LastReward;
         }
 
@@ -148,6 +164,39 @@ namespace Blackjack_course
             Coins -= cost;
             RemovalsThisShop++;
             return true;
+        }
+
+        // pays for a spin and upgrades the stat it lands on, null when you can't afford it
+        public RouletteResult SpinRoulette()
+        {
+            if (!CanSpin) return null;
+            Coins -= SpinCost;
+            SpinsThisShop++;
+
+            int index = Deck.RandomBelow(Roulette.Pockets.Count);
+            int times = Deck.RandomBelow(100) < LuckChance ? 2 : 1; // a lucky spin counts double
+            RoulettePocket pocket = Roulette.Pockets[index];
+            float amount = pocket.Amount * times;
+            var result = new RouletteResult { PocketIndex = index, Times = times, AmountText = $"+X{amount:0.##}" };
+
+            if (pocket.IsLuck)
+            {
+                Luck += (int)amount;
+                result.StatName = Roulette.Luck;
+                result.AmountText = $"+{amount * Roulette.LuckChancePerPoint:0}%";
+            }
+            else if (pocket.Hand.HasValue)
+            {
+                SpecialHandStat stat = Specials[pocket.Hand.Value];
+                stat.AddBonus(amount);
+                result.StatName = stat.Name;
+            }
+            else
+            {
+                Specials.AddWinBonus(amount);
+                result.StatName = Roulette.EveryWin;
+            }
+            return result;
         }
 
         // uses the item in this slot on the table and empties the slot.
