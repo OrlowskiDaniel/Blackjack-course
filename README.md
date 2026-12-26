@@ -35,7 +35,7 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
 - How to Play reference - in-app image guide accessible from the main menu and the pause menu
 - Pause menu - MENU button in the top-right corner or ESC: resume, rules, table settings, new game (asks before resetting your run), main menu, quit
-- Keyboard shortcuts - H hit, S stand, 1-3 use item, SPACE deal / place bet / skip the countdown, D deck, ESC menu
+- Keyboard shortcuts - H hit, S stand, 1-3 use item, Q / W / E use skill, SPACE deal / place bet / skip the countdown, D deck, ESC menu
 - Visible deck - the deck lies on the table and gets thinner as cards are drawn; click it (or press D) to see how many of each card are left. Face-down cards still count as unseen, so the deck never gives away the dealer's hole card
 - Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
@@ -55,6 +55,28 @@ Most blackjack training focuses on player strategy. This simulator flips that �
   | FEATHER | worth 0, a safe card on the way to 5 CARDS | 3 | 3 |
 
   Special cards have a coloured frame and a tag; point at one on the deck screen to read what it does. Cards, prices and copies live in Progression/SpecialCards.cs
+- Skills in Run Mode - the shop's skills shelf sells 2 skills after every level: one active skill and one passive (two passives when your 3 skill slots are full). You keep them for the rest of the run. Click an active skill or press Q / W / E during your turn, it is ready again every round:
+
+  | Active skill | Effect | Price |
+  | --- | --- | --- |
+  | NUDGE | your last card is worth 1 more, never busts you | 6 |
+  | PEEK | shows the dealer's hidden card | 5 |
+  | REDRAW | swaps your last card for a new one, which can bust you | 6 |
+  | BURN | swaps the dealer's open card | 6 |
+  | RESET | swaps your whole hand for two new cards | 8 |
+
+  Passives are always on. All except RECHARGE can be bought again in a later shop and add up:
+
+  | Passive | Effect | Price |
+  | --- | --- | --- |
+  | HIGH STAKES | +x0.25 on every win | 6 |
+  | NATURAL | blackjack pays +x0.5 | 5 |
+  | PERFECT | 21 pays +x0.5 | 5 |
+  | PAINTER | flush pays +x0.5 | 4 |
+  | RECHARGE | every active skill has 1 more use per round (only sold when you own one) | 8 |
+  | REGULAR | 1 free reroll in every shop | 4 |
+
+  Skills and prices live in Progression/Skills.cs
 - Removing cards in Run Mode - pay coins in the shop (button or X) and click a card to take it out of your deck. The first one costs 2, every next one in the same shop 1 more, and the deck can't go below 30 cards. The 8-deck shoe is filled with copies of your deck, so a card you buy or remove changes all 8 decks
 - Test panel that lives in testing branch - a separate testing window for verifying core class logic (Deck, Shoe, Hand, Dealer, Player)
 
@@ -80,6 +102,7 @@ Blackjack-course/
 │   ├── PixelControls.cs  # pixel buttons, panels, labels, steppers, countdown bar, chips, log
 │   ├── CardArt.cs        # frame and tag of special cards
 │   ├── ItemSlots.cs      # item slots on the table in run mode
+│   ├── SkillSlots.cs     # active skills on the table in run mode
 │   ├── DeckView.cs       # deck on the table and the "cards left" screen
 │   ├── PauseMenu.cs      # in-game menu overlay and "are you sure?" box
 │   └── SeatView.cs       # a seat: cards, hand value, bet chips, result badge

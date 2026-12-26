@@ -33,6 +33,9 @@ namespace Blackjack_course
         // run mode: the bought items, between the menu button and the deck
         private readonly ItemSlotsPanel itemsPanel = new ItemSlotsPanel { Location = new Point(920, 92) };
 
+        // run mode: the active skills, between the player's seat and the window edge
+        private readonly SkillSlotsPanel skillsPanel = new SkillSlotsPanel { Location = new Point(1060, 254) };
+
         // the deck on the table, click it to see which cards are left
         private readonly DeckPile deckPile = new DeckPile();
         private readonly DeckScreen deckScreen = new DeckScreen { Dock = DockStyle.Fill };
@@ -79,6 +82,8 @@ namespace Blackjack_course
             BuildSpecialsPanel();
             itemsPanel.SlotClicked += (s, slot) => UseItem(slot);
             gamePanel.Controls.Add(itemsPanel);
+            skillsPanel.SlotClicked += (s, slot) => UseSkill(slot);
+            gamePanel.Controls.Add(skillsPanel);
             deckPile.Click += (s, e) => OpenDeckScreen();
             gamePanel.Controls.Add(deckPile);
             tableBg.Controls.Add(deckScreen);
@@ -162,6 +167,7 @@ namespace Blackjack_course
             coinsPanel.Visible = IsRunMode;
             specialsPanel.Visible = IsRunMode;
             itemsPanel.Visible = IsRunMode;
+            skillsPanel.Visible = IsRunMode;
             controlLabel.Text = isSoloMode ? "YOUR MOVE" : "DEALER CONTROLS";
 
             // solo: dealing is automatic, so only two big HIT / STAND buttons
@@ -185,6 +191,8 @@ namespace Blackjack_course
 
             // solo has room for a big deck next to the seat, training keeps it small under the menu button
             deckPile.Bounds = isSoloMode ? new Rectangle(960, 248, 200, 246) : new Rectangle(1096, 92, 168, 152);
+
+            if (IsRunMode) deckPile.Left = 850; // make room for the skills
 
             if (isSoloMode)
                 logBox.Bounds = new Rectangle(960, 500, 304, 208);
@@ -245,7 +253,7 @@ namespace Blackjack_course
             ClearCardDisplay();
             logBox.Clear();
             Log($"Stage {run.CurrentStage.Number} - {LevelTitle(level)}: win ${level.TargetProfit} in {level.HandLimit} hands." +
-                (level.Rules.WinMultiplier != 1f ? $" Wins pay x{level.Rules.WinMultiplier:0.#}." : ""));
+                (table.WinMultiplier != 1f ? $" Wins pay x{table.WinMultiplier:0.##}." : ""));
             if (level.IsSpecial) Log($"Special rule: {level.EffectLine1} {level.EffectLine2}");
             RefreshTable();
             ShowLevelIntro();
@@ -259,7 +267,7 @@ namespace Blackjack_course
             Level level = run.CurrentLevel;
             string title = level.IsSpecial ? level.Name : $"STAGE {run.CurrentStage.Number} - LEVEL {run.LevelIndex + 1}";
             string line1 = level.IsSpecial ? level.EffectLine1 : $"WIN ${level.TargetProfit} IN {level.HandLimit} HANDS.";
-            string line2 = level.IsSpecial ? level.EffectLine2 : $"WINS PAY X{level.Rules.WinMultiplier:0.#} THIS STAGE.";
+            string line2 = level.IsSpecial ? level.EffectLine2 : $"WINS PAY X{table.WinMultiplier:0.##} THIS LEVEL.";
             OpenMessageOverTable(title, line1, line2, "START", "MAIN MENU",
                 () => pauseMenu.Close(), ShowMenu);
         }
@@ -321,6 +329,16 @@ namespace Blackjack_course
             if (!IsRunMode) return;
             Log(run.UseItem(slot, table));
             RefreshTable();
+        }
+
+        // run mode: uses the active skill in this slot
+        private void UseSkill(int slot)
+        {
+            if (!IsRunMode) return;
+            string log = run.UseSkill(slot, table);
+            if (log == "") return; // not ready, or not your turn
+            Log(log);
+            AfterMove(); // a redrawn card can bust you and end the round
         }
 
         // betting and dealing happen in one step (solo: placing the bet deals the second cards)
@@ -387,6 +405,7 @@ namespace Blackjack_course
         private void BeginNextRound()
         {
             table.NewRound();
+            run?.RechargeSkills();
             payoutAnimated = false;
             ClearCardDisplay();
             Log("--- New Round ---");
@@ -541,13 +560,16 @@ namespace Blackjack_course
             deckScreen.Open(TableSnapshot(), table.RemainingCards, FaceDownCards());
         }
 
+        // solo: the dealer's second card stays face down while you decide, unless a skill turned it over
+        private bool HoleCardHidden => isSoloMode && table.State == GameState.PlayerTurns && !table.HoleCardRevealed;
+
         // cards on the table that are drawn face down right now (same rules as RefreshTable)
         private List<Card> FaceDownCards()
         {
             var hidden = new List<Card>();
             List<Card> dealerCards = table.Dealer.Hand.Cards;
             bool betting = table.State == GameState.Betting;
-            if (isSoloMode && table.State == GameState.PlayerTurns) hidden.AddRange(dealerCards.Skip(1).Take(1));
+            if (HoleCardHidden) hidden.AddRange(dealerCards.Skip(1).Take(1));
             if (betting && table.Rules.HideDealerUpCard) hidden.AddRange(dealerCards.Take(1));
             if (betting && table.Rules.BlindFirstCard) hidden.AddRange(table.Players[0].Hands[0].Cards.Take(1));
             return hidden;
@@ -570,7 +592,7 @@ namespace Blackjack_course
             return bmp;
         }
 
-        // keyboard: ESC menu, D deck, H hit, S stand, 1-3 use item, SPACE/ENTER deal or skip the countdown
+        // keyboard: ESC menu, D deck, H hit, S stand, 1-3 use item, Q/W/E use skill, SPACE/ENTER deal or skip the countdown
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (pauseMenu.IsOpen)
@@ -613,6 +635,9 @@ namespace Blackjack_course
                     case Keys.D1: case Keys.NumPad1: UseItem(0); return true;
                     case Keys.D2: case Keys.NumPad2: UseItem(1); return true;
                     case Keys.D3: case Keys.NumPad3: UseItem(2); return true;
+                    case Keys.Q: UseSkill(0); return true;
+                    case Keys.W: UseSkill(1); return true;
+                    case Keys.E: UseSkill(2); return true;
                     case Keys.Space:
                     case Keys.Enter:
                         if (autoStep == AutoStep.NextRound) RunAutoStep();
@@ -662,10 +687,11 @@ namespace Blackjack_course
                 modeLabel.Text = $"STAGE {run.CurrentStage.Number} - {LevelTitle(level)}";
                 modeLabel.ForeColor = level.IsSpecial ? Pal.Red : Pal.Gold;
                 gameStateLabel.Text = $"GOAL: ${Math.Max(0, profit)} / ${level.TargetProfit}";
-                shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{level.Rules.WinMultiplier:0.#}";
+                shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{table.WinMultiplier:0.##}";
                 coinsLabel.Text = $"COINS: {run.Coins}   CLEAR: +{level.CoinReward}";
                 RefreshSpecials();
                 itemsPanel.Show(run, table);
+                skillsPanel.Show(run, table);
             }
             else
             {
@@ -677,7 +703,7 @@ namespace Blackjack_course
             deckPile.SetCount(table.CardsLeft, table.FullShoeCount);
 
             // dealer hole card stays face down while the solo player is deciding
-            bool hideHoleCard = isSoloMode && state == GameState.PlayerTurns;
+            bool hideHoleCard = HoleCardHidden;
             // special rules: cards that stay face down while you bet
             bool hideDealerFirst = table.Rules.HideDealerUpCard && state == GameState.Betting;
             bool hidePlayerFirst = table.Rules.BlindFirstCard && state == GameState.Betting;
