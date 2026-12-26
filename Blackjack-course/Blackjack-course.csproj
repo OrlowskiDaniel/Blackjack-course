@@ -74,6 +74,7 @@
     <Compile Include="Progression\LevelReward.cs" />
     <Compile Include="Progression\RunState.cs" />
     <Compile Include="Progression\Shop.cs" />
+    <Compile Include="Progression\Skills.cs" />
     <Compile Include="Progression\SpecialCards.cs" />
     <Compile Include="Progression\SpecialHands.cs" />
     <Compile Include="Progression\Stage.cs" />

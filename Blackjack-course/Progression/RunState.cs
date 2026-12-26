@@ -39,11 +39,23 @@ namespace Blackjack_course
         public IReadOnlyList<Item> Items => items;
         public bool ItemSlotsFull => items.Count >= ItemSlots;
 
+        // active skills: usable every round, ready again when the next round starts
+        public const int MaxSkills = 3;
+        private readonly List<SkillSlot> skills = new List<SkillSlot>();
+        public IReadOnlyList<SkillSlot> Skills => skills;
+        public bool SkillSlotsFull => skills.Count >= MaxSkills;
+
+        // passive skills: always on
+        private readonly List<PassiveSkill> passives = new List<PassiveSkill>();
+        public IReadOnlyList<PassiveSkill> Passives => passives;
+        private int SkillUsesPerRound => 1 + passives.Sum(p => p.ExtraSkillUses);
+
         // set when the current level is cleared: what it paid and what the shop sells after it
         public LevelReward LastReward { get; private set; }
         public List<ShopOffer> ShopOffers { get; private set; } = new List<ShopOffer>();
         public int RerollsThisShop { get; private set; }
-        public int RerollCost => Shop.RerollBaseCost + RerollsThisShop;
+        private int FreeRerolls => passives.Sum(p => p.FreeRerolls);
+        public int RerollCost => RerollsThisShop < FreeRerolls ? 0 : Shop.RerollBaseCost + RerollsThisShop - FreeRerolls;
         public bool CanReroll => Coins >= RerollCost;
 
         public Stage CurrentStage => stages[StageIndex];
@@ -79,7 +91,7 @@ namespace Blackjack_course
             if (LastReward != null) return LastReward;
             LastReward = Rewards.ForClearedLevel(CurrentLevel, LevelProfit);
             Coins += LastReward.Total;
-            ShopOffers = Shop.RollOffers(CurrentStage);
+            ShopOffers = Shop.RollOffers(this);
             RerollsThisShop = 0;
             RemovalsThisShop = 0;
             return LastReward;
@@ -94,13 +106,16 @@ namespace Blackjack_course
             Coins -= RerollCost;
             RerollsThisShop++;
             ShopOffers.RemoveAll(o => o.Section == ShopSection.Items);
-            ShopOffers.AddRange(Shop.RollSection(ShopSection.Items, CurrentStage));
+            ShopOffers.AddRange(Shop.RollSection(ShopSection.Items, this));
             return true;
         }
 
-        // an item also needs a free slot
+        // items and active skills also need a free slot
         public bool CanBuy(ShopOffer offer) => offer != null && !offer.Sold && offer.Price <= Coins &&
-                                               (offer.Item == null || !ItemSlotsFull);
+                                               !SlotsFullFor(offer);
+
+        public bool SlotsFullFor(ShopOffer offer) => offer != null &&
+            ((offer.Item != null && ItemSlotsFull) || (offer.Skill is ActiveSkill && SkillSlotsFull));
 
         public bool Buy(ShopOffer offer)
         {
@@ -108,9 +123,21 @@ namespace Blackjack_course
             Coins -= offer.Price;
             offer.Sold = true;
             if (offer.Item != null) items.Add(offer.Item);
+            if (offer.Skill != null) AddSkill(offer.Skill);
             for (int i = 0; i < offer.Copies && offer.Card != null; i++)
                 Deck.Add(offer.Card.Copy());
             return true;
+        }
+
+        private void AddSkill(Skill skill)
+        {
+            if (skill is ActiveSkill active) skills.Add(new SkillSlot(active, SkillUsesPerRound));
+            if (skill is PassiveSkill passive)
+            {
+                passives.Add(passive);
+                Specials.AddWinBonus(passive.WinBonus);
+                if (passive.BuffedHand.HasValue) Specials[passive.BuffedHand.Value].AddBonus(passive.HandBonus);
+            }
         }
 
         // pays to take one card out of the deck for the rest of the run
@@ -133,6 +160,19 @@ namespace Blackjack_course
             return log;
         }
 
+        // uses the active skill in this slot, it stays in the slot.
+        // returns the text for the log, empty when it can't be used now
+        public string UseSkill(int slot, Table table)
+        {
+            return slot < 0 || slot >= skills.Count ? "" : skills[slot].Use(table);
+        }
+
+        // every active skill is ready again. Called at the start of each round
+        public void RechargeSkills()
+        {
+            foreach (SkillSlot slot in skills) slot.Recharge(SkillUsesPerRound);
+        }
+
         // moves to the next level (and the next stage after a special level).
         // returns false when there is nothing left: the run is won.
         public bool AdvanceLevel()
@@ -152,6 +192,7 @@ namespace Blackjack_course
         {
             ChipsAtLevelStart = Chips;
             HandsPlayed = 0;
+            RechargeSkills();
             LastReward = null;
             ShopOffers = new List<ShopOffer>();
         }

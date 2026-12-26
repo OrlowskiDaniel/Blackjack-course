@@ -12,7 +12,7 @@ namespace Blackjack_course
     //
     // shop page layout (1280 x 720):
     //   +-------------------- SHOP --------------- COINS: 6 -+
-    //   | ITEMS (rerollable)   [REROLL]  | SPECIAL PASSIVES  |
+    //   | ITEMS (rerollable)   [REROLL]  | SKILLS (fixed)    |
     //   |  [slot] [slot] [slot]          |  [slot]           |
     //   |--------------------------------|  [slot]           |
     //   | CARD VAULT (fixed)             |-------------------|
@@ -44,7 +44,7 @@ namespace Blackjack_course
         private readonly PixelLabel shopCoinsLabel = new PixelLabel();
         private readonly ShopShelf itemsShelf;
         private readonly ShopShelf vaultShelf;
-        private readonly ShopShelf passivesShelf;
+        private readonly ShopShelf skillsShelf;
         private readonly PixelPanel removePanel = new PixelPanel();
         private readonly PixelLabel deckSizeLabel = new PixelLabel();
         private readonly PixelButton rerollBtn = new PixelButton();
@@ -79,7 +79,7 @@ namespace Blackjack_course
                 new Rectangle(24, 96, 776, 314));
             vaultShelf = new ShopShelf("CARD VAULT", "SPECIAL CARDS FOR YOUR DECK - DOES NOT REROLL", Pal.Blue, ShopSection.Vault, true,
                 new Rectangle(24, 422, 776, 188));
-            passivesShelf = new ShopShelf("SPECIAL PASSIVES", "FIXED", Pal.Purple, ShopSection.Passives, true,
+            skillsShelf = new ShopShelf("SKILLS", "KEPT FOR THE WHOLE RUN", Pal.Purple, ShopSection.Skills, true,
                 new Rectangle(816, 96, 440, 350));
             BuildShopPage();
 
@@ -152,10 +152,10 @@ namespace Blackjack_course
             foreach (ShopShelf shelf in Shelves)
                 shelf.BuyClicked += (s, offer) => Buy(offer);
 
-            shopPage = new Control[] { shopCoinsLabel, itemsShelf, vaultShelf, passivesShelf, removePanel, continueBtn };
+            shopPage = new Control[] { shopCoinsLabel, itemsShelf, vaultShelf, skillsShelf, removePanel, continueBtn };
         }
 
-        private IEnumerable<ShopShelf> Shelves => new[] { itemsShelf, vaultShelf, passivesShelf };
+        private IEnumerable<ShopShelf> Shelves => new[] { itemsShelf, vaultShelf, skillsShelf };
 
         private static void SetupBigButton(PixelButton button, string text, Color color)
         {
@@ -256,7 +256,7 @@ namespace Blackjack_course
             shopCoinsLabel.Text = $"COINS: {run.Coins}";
             foreach (ShopShelf shelf in Shelves)
                 shelf.Show(run);
-            rerollBtn.Text = $"REROLL - {run.RerollCost}";
+            rerollBtn.Text = run.RerollCost == 0 ? "REROLL - FREE" : $"REROLL - {run.RerollCost}";
             rerollBtn.Enabled = run.CanReroll;
             deckSizeLabel.Text = $"{run.Deck.CardsLeft} CARDS";
             removeBtn.Text = run.DeckTooSmall ? "DECK TOO SMALL" : $"REMOVE A CARD - {run.RemoveCost}";
@@ -365,11 +365,13 @@ namespace Blackjack_course
         {
             if (section == ShopSection.Items)
                 tagLabel.Text = $"{tag} - YOUR SLOTS: {run.Items.Count}/{RunState.ItemSlots}";
+            if (section == ShopSection.Skills)
+                tagLabel.Text = $"{tag} - SKILL SLOTS: {run.Skills.Count}/{RunState.MaxSkills}";
             List<ShopOffer> offers = run.OffersIn(section).ToList();
             for (int i = 0; i < slots.Length; i++)
             {
                 ShopOffer offer = i < offers.Count ? offers[i] : null;
-                slots[i].Show(offer, run.CanBuy(offer), offer?.Item != null && run.ItemSlotsFull);
+                slots[i].Show(offer, run.CanBuy(offer), run.SlotsFullFor(offer));
             }
         }
     }
@@ -448,8 +450,8 @@ namespace Blackjack_course
             }
 
             AccentColor = offer.Sold ? Pal.PanelBorder : Pal.Gold;
-            SetText(offer.Item?.Icon != null || offer.Card != null ? "" : "*", offer.Name, offer.Line1, offer.Line2);
-            iconLabel.ForeColor = offer.Sold ? Pal.Gray : Pal.Gold;
+            SetText(offer.Item?.Icon != null || offer.Card != null ? "" : offer.Skill?.Symbol ?? "*", offer.Name, offer.Line1, offer.Line2);
+            iconLabel.ForeColor = offer.Sold ? Pal.Gray : offer.Skill?.Color ?? Pal.Gold;
             nameLabel.ForeColor = offer.Sold ? Pal.Muted : Pal.Cream;
             buyBtn.Visible = true;
             buyBtn.Text = offer.Sold ? "SOLD" : slotsFull ? "SLOTS FULL" : $"BUY - {offer.Price}";

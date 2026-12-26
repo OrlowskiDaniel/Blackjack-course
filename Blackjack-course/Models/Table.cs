@@ -36,6 +36,12 @@ namespace Blackjack_course
         // multipliers for special hands, null = the mode plays without them
         public SpecialHandStats Specials { get; private set; }
 
+        // profit multiplier of a plain win: the stage multiplier plus the bonus from skills
+        public float WinMultiplier => Rules.WinMultiplier + (Specials?.WinBonus ?? 0f);
+
+        // solo: a skill turned the dealer's face-down card over for this round
+        public bool HoleCardRevealed { get; private set; }
+
         private int DefaultBet = 50;
 
         // bet the user builds with the chip buttons in solo mode
@@ -71,6 +77,7 @@ namespace Blackjack_course
         // the second card is dealt once the bet is placed
         private void DealFirstCards()
         {
+            HoleCardRevealed = false;
             foreach (Player p in players)
             {
                 p.Reset();
@@ -176,11 +183,7 @@ namespace Blackjack_course
             {
                 Card card = dealer.Deal(shoe);
                 hand.Hit(card);
-                if (hand.IsBust)
-                {
-                    State = GameState.Resolving;
-                    return $"You bust at {hand.Total}!\n{Resolve()}";
-                }
+                if (hand.IsBust) return BustSolo();
                 return $"You hit and now have {hand.Total}. Choose hit or stand.";
             }
 
@@ -194,22 +197,73 @@ namespace Blackjack_course
             return "Your turn: press hit or stand.";
         }
 
+        private string BustSolo()
+        {
+            State = GameState.Resolving;
+            return $"You bust at {players[0].Hands[0].Total}!\n{Resolve()}";
+        }
+
         // -- items: change the value of the player's last card -------------
 
         public int TotalWithItem(Item item) => players[0].Hands[0].TotalWith(item.CardBonus);
 
         // only during your own turn, and never when it would bust you
         public bool CanUseItem(Item item) =>
-            IsSoloMode && State == GameState.PlayerTurns && TotalWithItem(item) <= 21;
+            IsSoloMode && State == GameState.PlayerTurns && CanChangeLastCard(item.CardBonus);
 
         // returns the text for the log
         public string UseItem(Item item)
         {
             if (!CanUseItem(item)) return "";
+            return $"{item.Name}: {ChangeLastCard(item.CardBonus)}";
+        }
+
+        // -- effects for items and active skills, they return the text for the log --
+
+        public bool CanChangeLastCard(int bonus) => players[0].Hands[0].TotalWith(bonus) <= 21;
+
+        public string ChangeLastCard(int bonus)
+        {
             Hand hand = players[0].Hands[0];
             Card card = hand.Cards.Last();
-            card.AddBonus(item.CardBonus);
-            return $"{item.Name}: {card} is now {item.Symbol}. You have {hand.Total}.";
+            card.AddBonus(bonus);
+            return $"{card} is now {Card.BonusText(card.Bonus)}. You have {hand.Total}.";
+        }
+
+        public string RevealHoleCard()
+        {
+            HoleCardRevealed = true;
+            return $"The hidden card is {dealer.Hand.Cards[1]}. Dealer has {dealer.Hand.Total}.";
+        }
+
+        // the new card can bust you, just like a hit
+        public string RedrawLastCard()
+        {
+            Hand hand = players[0].Hands[0];
+            Card card = dealer.Deal(shoe);
+            string log = $"{hand.Cards.Last()} is swapped for {card}.";
+            if (!hand.Replace(hand.Cards.Count - 1, card)) return log + "\n" + BustSolo();
+            return $"{log} You have {hand.Total}.";
+        }
+
+        // swaps the dealer's face-up card
+        public string RedrawDealerCard()
+        {
+            Card card = dealer.Deal(shoe);
+            card.GiveToDealer();
+            string log = $"Dealer's {dealer.Hand.Cards[0]} is swapped for {card}.";
+            dealer.Hand.Replace(0, card);
+            return log;
+        }
+
+        // two new cards in the place of your whole hand
+        public string RedrawHand()
+        {
+            Hand hand = players[0].Hands[0];
+            hand.Reset();
+            hand.Hit(dealer.Deal(shoe));
+            hand.Hit(dealer.Deal(shoe));
+            return $"New hand: {hand.Cards[0]} and {hand.Cards[1]}. You have {hand.Total}.";
         }
 
         private string PlayDealerAndResolve()
@@ -273,10 +327,10 @@ namespace Blackjack_course
                 }
                 else if (dealerBust || playerTotal > dealerTotal)
                 {
-                    // win: stake back + profit, profit scaled by the stage multiplier, special hands and special cards
+                    // win: stake back + profit, profit scaled by the stage multiplier, skills, special hands and special cards
                     if (Specials != null) p.LastSpecials = Specials.ForWin(h);
                     float cardMultiplier = effectCards.Aggregate(1f, (total, c) => total * c.ActiveEffect.WinMultiplier);
-                    p.ResolveBet(1f + Rules.WinMultiplier * SpecialHandStats.Combine(p.LastSpecials) * cardMultiplier);
+                    p.ResolveBet(1f + WinMultiplier * SpecialHandStats.Combine(p.LastSpecials) * cardMultiplier);
                     p.LastCoins = effectCards.Sum(c => c.ActiveEffect.CoinsOnWin);
                     p.LastResult = RoundResult.Win;
                     foreach (SpecialHandStat s in p.LastSpecials)

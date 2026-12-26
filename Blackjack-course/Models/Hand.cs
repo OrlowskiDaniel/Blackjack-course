@@ -54,6 +54,14 @@ namespace Blackjack_course
             return true;
         }
 
+        // swaps one card for another one, returns false if the new card caused a bust
+        public bool Replace(int index, Card card)
+        {
+            cards[index] = card;
+            if (Total > 21) hasPassed = true;
+            return !IsBust;
+        }
+
         public void Stand()
         {
             hasPassed = true;

@@ -48,6 +48,10 @@ namespace Blackjack_course
 
         public IReadOnlyList<SpecialHandStat> All => stats;
 
+        // flat bonus from skills, added to the stage multiplier of every win
+        public float WinBonus { get; private set; }
+        public void AddWinBonus(float amount) => WinBonus += amount;
+
         public SpecialHandStat this[SpecialHand kind] => stats.First(s => s.Kind == kind);
 
         // the specials a winning hand counts as (empty for a plain win)
