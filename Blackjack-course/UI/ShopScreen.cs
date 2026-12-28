@@ -16,7 +16,10 @@ namespace Blackjack_course
     //   | ITEMS (rerollable)   [REROLL]  | SKILLS (fixed)    |
     //   |  [slot] [slot] [slot]          |  [slot]           |
     //   |--------------------------------|  [slot]           |
-    //   | CARD VAULT (fixed)             |  [LUCKY ROULETTE] |
+    //   | SPECIAL CHIPS (fixed)          |                   |
+    //   |  [chip]   [chip]               |-------------------|
+    //   |--------------------------------|  [GAME ROOM]      |
+    //   | CARD VAULT (fixed)             |                   |
     //   |  [card]   [card]               |  [REMOVE A CARD]  |
     //   +-------------- [ NEXT LEVEL ] ----------------------+
     public class ShopScreen : Panel
@@ -44,6 +47,7 @@ namespace Blackjack_course
         private Control[] shopPage; // every control of the shop page, shown/hidden together
         private readonly PixelLabel shopCoinsLabel = new PixelLabel();
         private readonly ShopShelf itemsShelf;
+        private readonly ShopShelf chipsShelf;
         private readonly ShopShelf vaultShelf;
         private readonly ShopShelf skillsShelf;
         private readonly PixelPanel removePanel = new PixelPanel();
@@ -52,8 +56,8 @@ namespace Blackjack_course
         private readonly PixelButton removeBtn = new PixelButton();
         private readonly PixelButton multipliersBtn = new PixelButton();
         private readonly PixelButton levelsBtn = new PixelButton();
-        private readonly PixelPanel roulettePanel = new PixelPanel();
-        private readonly PixelButton rouletteBtn = new PixelButton();
+        private readonly PixelPanel gamesPanel = new PixelPanel();
+        private readonly PixelButton gamesBtn = new PixelButton();
         private readonly PixelButton continueBtn = new PixelButton();
 
         private string levelTitle, levelSubtitle;
@@ -65,7 +69,7 @@ namespace Blackjack_course
         // the player wants to pick a card to remove from the deck
         public event EventHandler RemoveCardRequested;
         // buttons that open an overlay over the shop
-        public event EventHandler RouletteRequested;
+        public event EventHandler GamesRequested;
         public event EventHandler MultipliersRequested;
         public event EventHandler LevelsRequested;
 
@@ -84,11 +88,13 @@ namespace Blackjack_course
 
             BuildRewardPage();
 
-            itemsShelf = new ShopShelf("ITEMS", "REROLLABLE", Pal.Gold, ShopSection.Items, false,
-                new Rectangle(24, 96, 776, 314));
-            vaultShelf = new ShopShelf("CARD VAULT", "SPECIAL CARDS FOR YOUR DECK - DOES NOT REROLL", Pal.Blue, ShopSection.Vault, true,
-                new Rectangle(24, 422, 776, 188));
-            skillsShelf = new ShopShelf("SKILLS", "KEPT FOR THE WHOLE RUN", Pal.Purple, ShopSection.Skills, true,
+            itemsShelf = new ShopShelf("ITEMS", "REROLLABLE", Pal.Gold, ShopSection.Items,
+                new Rectangle(24, 96, 776, 166));
+            chipsShelf = new ShopShelf("CHIPS", "LAY ONE ON A BET", Pal.Orange, ShopSection.Chips,
+                new Rectangle(24, 270, 776, 166));
+            vaultShelf = new ShopShelf("CARD VAULT", "SPECIAL CARDS FOR YOUR DECK", Pal.Blue, ShopSection.Vault,
+                new Rectangle(24, 444, 776, 166));
+            skillsShelf = new ShopShelf("SKILLS", "KEPT FOR THE WHOLE RUN", Pal.Purple, ShopSection.Skills,
                 new Rectangle(816, 96, 440, 300));
             BuildShopPage();
 
@@ -134,7 +140,7 @@ namespace Blackjack_course
             Setup(shopCoinsLabel, "", 24f, new Rectangle(880, 30, 376, 48), Pal.Gold, ContentAlignment.MiddleRight);
 
             // reroll sits in the header of the rerollable shelf
-            rerollBtn.Bounds = new Rectangle(itemsShelf.Width - 236, 10, 220, 44);
+            rerollBtn.Bounds = new Rectangle(itemsShelf.Width - 216, 8, 200, 36);
             rerollBtn.FaceColor = Pal.Orange;
             rerollBtn.FontPixelSize = 16f;
             rerollBtn.Hint = "R";
@@ -155,18 +161,18 @@ namespace Blackjack_course
             removeBtn.Click += (s, e) => RequestRemoveCard();
             removePanel.Controls.AddRange(new Control[] { removeHeader, deckSizeLabel, removeBtn });
 
-            // spin the wheel for a random upgrade
-            roulettePanel.AccentColor = Pal.Orange;
-            roulettePanel.Bounds = new Rectangle(816, 408, 440, 96);
-            roulettePanel.Paint += (s, e) =>
+            // games that upgrade stats, items and cards
+            gamesPanel.AccentColor = Pal.Orange;
+            gamesPanel.Bounds = new Rectangle(816, 408, 440, 96);
+            gamesPanel.Paint += (s, e) =>
                 PixelAssets.DrawScaled(e.Graphics, PixelAssets.Load("roulette/icon.png"), 32, 16);
-            rouletteBtn.FaceColor = Pal.Orange;
-            rouletteBtn.FontPixelSize = 16f;
-            rouletteBtn.Hint = "S";
-            rouletteBtn.Text = "LUCKY ROULETTE";
-            rouletteBtn.Bounds = new Rectangle(122, 17, 302, 62);
-            rouletteBtn.Click += (s, e) => RouletteRequested?.Invoke(this, EventArgs.Empty);
-            roulettePanel.Controls.Add(rouletteBtn);
+            gamesBtn.FaceColor = Pal.Orange;
+            gamesBtn.FontPixelSize = 18f;
+            gamesBtn.Hint = "G";
+            gamesBtn.Text = "GAME ROOM";
+            gamesBtn.Bounds = new Rectangle(122, 17, 302, 62);
+            gamesBtn.Click += (s, e) => GamesRequested?.Invoke(this, EventArgs.Empty);
+            gamesPanel.Controls.Add(gamesBtn);
 
             SetupTopButton(multipliersBtn, "MULTIPLIERS", "M", Pal.Purple, 24);
             multipliersBtn.Click += (s, e) => MultipliersRequested?.Invoke(this, EventArgs.Empty);
@@ -180,11 +186,11 @@ namespace Blackjack_course
             foreach (ShopShelf shelf in Shelves)
                 shelf.BuyClicked += (s, offer) => Buy(offer);
 
-            shopPage = new Control[] { shopCoinsLabel, itemsShelf, vaultShelf, skillsShelf, roulettePanel, removePanel,
+            shopPage = new Control[] { shopCoinsLabel, itemsShelf, chipsShelf, vaultShelf, skillsShelf, gamesPanel, removePanel,
                 multipliersBtn, levelsBtn, continueBtn };
         }
 
-        private IEnumerable<ShopShelf> Shelves => new[] { itemsShelf, vaultShelf, skillsShelf };
+        private IEnumerable<ShopShelf> Shelves => new[] { itemsShelf, chipsShelf, vaultShelf, skillsShelf };
 
         private static void SetupTopButton(PixelButton button, string text, string key, Color color, int x)
         {
@@ -343,10 +349,10 @@ namespace Blackjack_course
         }
     }
 
-    // one shelf of the shop: a header with a tag ("REROLLABLE", "FIXED") and its slots
+    // one shelf of the shop: a header with a tag ("REROLLABLE") and its slots.
+    // Low shelves have the tag next to the title, a narrow shelf stacks its slots
     public class ShopShelf : PixelPanel
     {
-        private const int HeaderHeight = 62;
         private readonly ShopSection section;
         private readonly ShopSlot[] slots;
         private readonly string tag;
@@ -354,45 +360,46 @@ namespace Blackjack_course
 
         public event EventHandler<ShopOffer> BuyClicked;
 
-        public ShopShelf(string title, string tag, Color accent, ShopSection section, bool wideSlots, Rectangle bounds)
+        public ShopShelf(string title, string tag, Color accent, ShopSection section, Rectangle bounds)
         {
             this.section = section;
             this.tag = tag;
             AccentColor = accent;
             Bounds = bounds;
+            bool stacked = Width < 600;
+            int headerHeight = stacked ? 62 : 46;
 
             var titleLabel = new PixelLabel
             {
                 Text = title, FontPixelSize = 20f, ForeColor = accent,
-                Bounds = new Rectangle(18, 14, 300, 30)
+                Bounds = new Rectangle(18, 12, stacked ? 300 : 170, 30)
             };
             tagLabel = new PixelLabel
             {
                 Text = tag, FontPixelSize = 12f, ForeColor = Pal.Muted,
-                Bounds = new Rectangle(18, 40, 420, 20)
+                Bounds = stacked ? new Rectangle(18, 40, 400, 20) : new Rectangle(192, 18, 340, 20)
             };
             Controls.Add(titleLabel);
             Controls.Add(tagLabel);
 
-            // slots share the space under the header: side by side, or stacked when the shelf is narrow
+            // slots share the space under the header: side by side, or stacked
             int count = Shop.SlotCount(section);
             slots = new ShopSlot[count];
-            int areaW = Width - 32, areaH = Height - HeaderHeight - 16;
-            bool stacked = wideSlots && Width < 600;
+            int areaW = Width - 32, areaH = Height - headerHeight - (stacked ? 16 : 12);
             for (int i = 0; i < count; i++)
             {
                 Rectangle r;
                 if (stacked)
                 {
                     int h = (areaH - 10 * (count - 1)) / count;
-                    r = new Rectangle(16, HeaderHeight + i * (h + 10), areaW, h);
+                    r = new Rectangle(16, headerHeight + i * (h + 10), areaW, h);
                 }
                 else
                 {
                     int w = (areaW - 12 * (count - 1)) / count;
-                    r = new Rectangle(16 + i * (w + 12), HeaderHeight, w, areaH);
+                    r = new Rectangle(16 + i * (w + 12), headerHeight, w, areaH);
                 }
-                var slot = new ShopSlot(wideSlots) { Bounds = r };
+                var slot = new ShopSlot { Bounds = r };
                 slot.BuyClicked += (s, e) => BuyClicked?.Invoke(this, ((ShopSlot)s).Offer);
                 slots[i] = slot;
                 Controls.Add(slot);
@@ -403,6 +410,8 @@ namespace Blackjack_course
         {
             if (section == ShopSection.Items)
                 tagLabel.Text = $"{tag} - YOUR SLOTS: {run.Items.Count}/{RunState.ItemSlots}";
+            if (section == ShopSection.Chips)
+                tagLabel.Text = $"{tag} - KINDS IN YOUR RACK: {run.ChipRack.Count}/{RunState.ChipSlots}";
             if (section == ShopSection.Skills)
                 tagLabel.Text = $"{tag} - SKILL SLOTS: {run.Skills.Count}/{RunState.MaxSkills}";
             List<ShopOffer> offers = run.OffersIn(section).ToList();
@@ -414,12 +423,10 @@ namespace Blackjack_course
         }
     }
 
-    // one shop slot: icon, name, two lines of text and a buy button with the price.
-    // Tall slots are cards; wide slots have the icon on the left and the button under the text.
+    // one shop slot: the icon on the left, next to it the name, two lines of text and a buy button with the price.
     // Without an offer it shows a locked "coming soon" slot.
     public class ShopSlot : PixelPanel
     {
-        private readonly bool wide;
         private readonly PixelLabel iconLabel = new PixelLabel();
         private readonly PixelLabel nameLabel = new PixelLabel();
         private readonly PixelLabel line1Label = new PixelLabel();
@@ -429,9 +436,8 @@ namespace Blackjack_course
         public ShopOffer Offer { get; private set; }
         public event EventHandler BuyClicked;
 
-        public ShopSlot(bool wide)
+        public ShopSlot()
         {
-            this.wide = wide;
             buyBtn.FontPixelSize = 14f;
             buyBtn.FaceColor = Pal.Green;
             buyBtn.Click += (s, e) => { if (buyBtn.Enabled) BuyClicked?.Invoke(this, EventArgs.Empty); };
@@ -441,22 +447,6 @@ namespace Blackjack_course
         protected override void OnResize(EventArgs e)
         {
             base.OnResize(e);
-            if (wide) LayoutWide();
-            else LayoutTall();
-        }
-
-        private void LayoutTall()
-        {
-            int w = Width - 20;
-            Place(iconLabel, 40f, new Rectangle(10, 14, w, 64), ContentAlignment.MiddleCenter);
-            Place(nameLabel, 16f, new Rectangle(10, 90, w, 28), ContentAlignment.MiddleCenter);
-            Place(line1Label, 12f, new Rectangle(10, 124, w, 22), ContentAlignment.MiddleCenter);
-            Place(line2Label, 12f, new Rectangle(10, 146, w, 22), ContentAlignment.MiddleCenter);
-            buyBtn.Bounds = new Rectangle(18, Height - 66, Width - 36, 50);
-        }
-
-        private void LayoutWide()
-        {
             int textW = Width - 92 - 12;
             int top = (Height - 90) / 2;
             Place(iconLabel, 32f, new Rectangle(12, 0, 70, Height), ContentAlignment.MiddleCenter);
@@ -488,20 +478,20 @@ namespace Blackjack_course
             }
 
             AccentColor = offer.Sold ? Pal.PanelBorder : Pal.Gold;
-            SetText(offer.Item?.Icon != null || offer.Card != null ? "" : offer.Skill?.Symbol ?? "*", offer.Name, offer.Line1, offer.Line2);
+            SetText(offer.Item?.Icon != null || offer.Chip?.Icon != null || offer.Card != null ? "" : offer.Skill?.Symbol ?? "*", offer.Name, offer.Line1, offer.Line2);
             iconLabel.ForeColor = offer.Sold ? Pal.Gray : offer.Skill?.Color ?? Pal.Gold;
             nameLabel.ForeColor = offer.Sold ? Pal.Muted : Pal.Cream;
             buyBtn.Visible = true;
-            buyBtn.Text = offer.Sold ? "SOLD" : slotsFull ? "SLOTS FULL" : $"BUY - {offer.Price}";
+            buyBtn.Text = offer.Sold ? "SOLD" : slotsFull ? "FULL" : $"BUY - {offer.Price}";
             buyBtn.Enabled = canBuy;
         }
 
-        // pixel art of the item or the card, in the place of the icon label
+        // pixel art of the item, the chip or the card, in the place of the icon label
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             Card card = Offer?.Card;
-            Image icon = card != null ? card.CardImage : Offer?.Item?.Icon;
+            Image icon = card != null ? card.CardImage : Offer?.Item?.Icon ?? Offer?.Chip?.Icon;
             if (icon == null) return;
             int scale = card != null ? 1 : PixelAssets.Scale;
             Rectangle area = iconLabel.Bounds;

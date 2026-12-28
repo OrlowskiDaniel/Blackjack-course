@@ -61,6 +61,8 @@ namespace Blackjack_course
             },
         };
 
+        public static CardKind Find(string name) => all.First(k => k.Effect.Name == name);
+
         // random kinds, all different
         public static List<CardKind> Pick(int count) => all.OrderBy(k => Deck.RandomBelow(1000000)).Take(count).ToList();
     }

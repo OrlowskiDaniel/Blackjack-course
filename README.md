@@ -35,7 +35,7 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Automatic payout resolution - wins 2×, pushes 1×, and losses 0×
 - How to Play reference - in-app image guide accessible from the main menu and the pause menu
 - Pause menu - MENU button in the top-right corner or ESC: resume, rules, table settings, new game (asks before resetting your run), main menu, quit
-- Keyboard shortcuts - H hit, S stand, 1-3 use item, Q / W / E use skill, SPACE deal / place bet / skip the countdown, D deck, M multipliers, N next level, ESC menu
+- Keyboard shortcuts - H hit, S stand, 1-3 use item, 4-7 lay a special chip on the bet, Q / W / E use skill, SPACE deal / place bet / skip the countdown, D deck, M multipliers, N next level, ESC menu
 - Visible deck - the deck lies on the table and gets thinner as cards are drawn; click it (or press D) to see how many of each card are left. Face-down cards still count as unseen, so the deck never gives away the dealer's hole card
 - Pixel-art look - cards, chips, table background, logo and font generated with PixelLab, drawn crisp at 2x
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
@@ -43,7 +43,28 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost, plus a money animation (floating +$ / -$, coins bursting out on a win, the lost bet dropping away on a loss, the bank counting to its new amount)
 - Special hands in Run Mode - blackjack x1.5, 21 x1.25, five cards x2, flush x1.5, 777 x3 multiply the win and stack with each other; push returns the bet x1. The values live in Progression/SpecialHands.cs and can be buffed during a run
 - Multipliers and next level buttons in Run Mode - on the table and in the shop. MULTIPLIERS (M) lists every multiplier of the run with its current value, NEXT LEVEL (N, called LEVEL INFO in the shop) shows the 3 levels of the stage: cleared levels, where you are, and the goal and special rule of the ones that are coming. After a special level it shows the next stage
-- Lucky roulette in Run Mode - spin the wheel in the shop (button or S) to upgrade a random stat for the rest of the run: blackjack, 21, 5 cards or flush +x0.25, 777 +x0.5, push +x0.1, every win +x0.1, or luck. Every point of luck gives a 10% chance that a spin counts double. The first spin costs 3 coins, every next one in the same shop 1 more. Pockets and prices live in Progression/Roulette.cs
+- Special chips in Run Mode - the shop sells 2 kinds after every level, the rack on the table holds 4 kinds. While you bet, click a chip (or press 4 / 5 / 6 / 7) to lay it on your bet, one per hand; again or CLEAR takes it off. The chip is used up when the bet is placed:
+
+  | Chip | Effect | Price | Chips |
+  | --- | --- | --- | --- |
+  | DOUBLE | a win pays x2 | 4 | 2 |
+  | INSURANCE | your whole bet comes back if you lose | 4 | 2 |
+  | COIN | +3 shop coins if you win | 3 | 2 |
+  | TIE | a tie counts as a win, also in THE IRON RULE | 3 | 3 |
+  | DEVIL | a win pays x3, a loss costs double (never more than you have) | 4 | 2 |
+  | TIME | the hand doesn't count for the hand limit | 3 | 2 |
+
+  Chips and prices live in Progression/SpecialChips.cs
+- Game room in Run Mode - a button (or G) in the shop opens three games that cost coins. Every next game of the same kind in one shop costs 1 more:
+
+  | Game | Upgrades | How it works | First price |
+  | --- | --- | --- | --- |
+  | LUCKY ROULETTE | a stat | always gives a random upgrade, see below | 3 |
+  | HIGHER OR LOWER | a card you own | pick 1 of 3 cards from your deck and guess if the next card is higher or lower. 1 / 2 / 3 right turns it into a SHIELD / GOLD / WILD card. Take the prize any time, a wrong guess loses it | 3 |
+  | DICE TABLE | an item you own | roll two dice: 2-5 breaks the item, 6-8 gives it 1 more use, 9-12 gives 2 more (5 uses at most) | 2 |
+
+  The rules live in Progression/HighLow.cs and Progression/ItemDice.cs
+- Lucky roulette in Run Mode - spin the wheel in the game room to upgrade a random stat for the rest of the run: blackjack, 21, 5 cards or flush +x0.25, 777 +x0.5, push +x0.1, every win +x0.1, or luck. Every point of luck gives a 10% chance that a spin counts double. The first spin costs 3 coins, every next one in the same shop 1 more. Pockets and prices live in Progression/Roulette.cs
 - Item slots in Run Mode - buy single-use items in the shop and keep up to 3 of them between levels. On your turn, click a slot (or press 1 / 2 / 3) to change the value of your last card by +1 to +3 or -1 to -3; the slot shows your new total first, and an item that would bust you can't be used. Items, prices and icons live in Progression/Items.cs
 - Special cards in Run Mode - the shop's card vault sells 2 random special cards after every level. They go into your deck for the rest of the run and only work in your hand, not the dealer's (except the trap):
 
@@ -103,18 +124,22 @@ Blackjack-course/
 │   ├── PixelAssets.cs    # asset loading, palette, drawing helpers
 │   ├── PixelControls.cs  # pixel buttons, panels, labels, steppers, countdown bar, chips, log
 │   ├── CardArt.cs        # frame and tag of special cards
+│   ├── ChipRack.cs       # special chips on the table in run mode
 │   ├── ItemSlots.cs      # item slots on the table in run mode
 │   ├── SkillSlots.cs     # active skills on the table in run mode
 │   ├── OverlayScreen.cs  # base of the windows that open over the table
 │   ├── RunScreens.cs     # multipliers and next level windows
-│   ├── RouletteScreen.cs # the roulette wheel in the shop
+│   ├── RouletteScreen.cs # the roulette wheel in the game room
+│   ├── GameRoomScreen.cs # pick a game in the shop
+│   ├── HighLowScreen.cs  # higher or lower
+│   ├── DiceScreen.cs     # dice table
 │   ├── DeckView.cs       # deck on the table and the "cards left" screen
 │   ├── PauseMenu.cs      # in-game menu overlay and "are you sure?" box
 │   └── SeatView.cs       # a seat: cards, hand value, bet chips, result badge
 ├── Properties/           # application settings and embedded resources
 ├── Resources/
 │   ├── cards/
-│   ├── chips/
+│   ├── chips/            # special chips are in chips/special
 │   ├── items/            # item icons
 │   ├── roulette/         # roulette wheel and icon
 │   ├── ui/               # table background, logo, pixel font

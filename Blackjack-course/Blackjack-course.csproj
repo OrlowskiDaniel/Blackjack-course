@@ -69,6 +69,8 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Models\Shoe.cs" />
     <Compile Include="Models\Table.cs" />
+    <Compile Include="Progression\HighLow.cs" />
+    <Compile Include="Progression\ItemDice.cs" />
     <Compile Include="Progression\Items.cs" />
     <Compile Include="Progression\Level.cs" />
     <Compile Include="Progression\LevelReward.cs" />
@@ -77,6 +79,7 @@
     <Compile Include="Progression\Shop.cs" />
     <Compile Include="Progression\Skills.cs" />
     <Compile Include="Progression\SpecialCards.cs" />
+    <Compile Include="Progression\SpecialChips.cs" />
     <Compile Include="Progression\SpecialHands.cs" />
     <Compile Include="Progression\Stage.cs" />
     <Compile Include="Progression\StageCatalog.cs" />
@@ -93,6 +96,18 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="UI\ShopScreen.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\ChipRack.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\GameRoomScreen.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\HighLowScreen.cs">
+      <SubType>Component</SubType>
+    </Compile>
+    <Compile Include="UI\DiceScreen.cs">
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="UI\ItemSlots.cs">
@@ -324,6 +339,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\chips\chip_500.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Resources\chips\special\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="Resources\backgrounds\*.png">

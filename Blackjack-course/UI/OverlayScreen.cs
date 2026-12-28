@@ -38,6 +38,9 @@ namespace Blackjack_course
         // ENTER or SPACE
         public virtual void Accept() => Close();
 
+        // other keys, returns true when the window used it
+        public virtual bool HandleKey(Keys key) => false;
+
         protected PixelLabel AddLabel(string text, float size, Color color, Rectangle bounds,
             ContentAlignment align = ContentAlignment.MiddleCenter)
         {

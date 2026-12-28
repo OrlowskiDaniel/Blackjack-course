@@ -39,7 +39,10 @@ namespace Blackjack_course
         };
         private readonly MultipliersScreen multipliersScreen = new MultipliersScreen();
         private readonly LevelsScreen levelsScreen = new LevelsScreen();
+        private readonly GameRoomScreen gameRoomScreen = new GameRoomScreen();
         private readonly RouletteScreen rouletteScreen = new RouletteScreen();
+        private readonly HighLowScreen highLowScreen = new HighLowScreen();
+        private readonly DiceScreen diceScreen = new DiceScreen();
 
         // every overlay that can lie over the table or the shop, only one is open at a time
         private readonly OverlayScreen[] overlays;
@@ -47,6 +50,9 @@ namespace Blackjack_course
 
         // run mode: the bought items, between the menu button and the deck
         private readonly ItemSlotsPanel itemsPanel = new ItemSlotsPanel { Location = new Point(920, 92) };
+
+        // run mode: the special chips, between the level button and the chip tray
+        private readonly ChipRackPanel chipRackPanel = new ChipRackPanel { Location = new Point(16, 360) };
 
         // run mode: the active skills, between the player's seat and the window edge
         private readonly SkillSlotsPanel skillsPanel = new SkillSlotsPanel { Location = new Point(1060, 254) };
@@ -79,7 +85,7 @@ namespace Blackjack_course
             playerSeats = new[] { player1Seat, player2Seat, player3Seat };
             chipButtons = new[] { chip1Btn, chip5Btn, chip25Btn, chip100Btn, chip500Btn };
 
-            overlays = new OverlayScreen[] { deckScreen, multipliersScreen, levelsScreen, rouletteScreen };
+            overlays = new OverlayScreen[] { deckScreen, multipliersScreen, levelsScreen, gameRoomScreen, rouletteScreen, highLowScreen, diceScreen };
 
             flowTimer.Tick += flowTimer_Tick;
             flowTimer.Start();
@@ -103,6 +109,8 @@ namespace Blackjack_course
             gamePanel.Controls.Add(levelsBtn);
             itemsPanel.SlotClicked += (s, slot) => UseItem(slot);
             gamePanel.Controls.Add(itemsPanel);
+            chipRackPanel.SlotClicked += (s, slot) => ToggleBetChip(slot);
+            gamePanel.Controls.Add(chipRackPanel);
             skillsPanel.SlotClicked += (s, slot) => UseSkill(slot);
             gamePanel.Controls.Add(skillsPanel);
             deckPile.Click += (s, e) => OpenDeckScreen();
@@ -117,19 +125,16 @@ namespace Blackjack_course
             };
             shopScreen.Purchased += (s, e) => RefreshTable();
             shopScreen.RemoveCardRequested += (s, e) => deckScreen.OpenRemove(TableSnapshot(), run);
-            shopScreen.RouletteRequested += (s, e) => OpenRoulette();
+            shopScreen.GamesRequested += (s, e) => OpenGameRoom();
             shopScreen.MultipliersRequested += (s, e) => OpenMultipliers();
             shopScreen.LevelsRequested += (s, e) => OpenLevels();
-            rouletteScreen.Spun += (s, e) =>
-            {
-                shopScreen.RefreshShop();
-                RefreshTable();
-            };
-            deckScreen.CardRemoved += (s, e) =>
-            {
-                shopScreen.RefreshShop();
-                RefreshTable();
-            };
+            gameRoomScreen.RouletteRequested += (s, e) => OpenGame(rouletteScreen.Open);
+            gameRoomScreen.HighLowRequested += (s, e) => OpenGame(highLowScreen.Open);
+            gameRoomScreen.DiceRequested += (s, e) => OpenGame(diceScreen.Open);
+            rouletteScreen.Spun += (s, e) => RefreshShopAndTable();
+            highLowScreen.Changed += (s, e) => RefreshShopAndTable();
+            diceScreen.Rolled += (s, e) => RefreshShopAndTable();
+            deckScreen.CardRemoved += (s, e) => RefreshShopAndTable();
 
             ShowMenu();
         }
@@ -198,6 +203,7 @@ namespace Blackjack_course
             gameStateLabel.Visible = !IsRunMode; // the goal bar is in its place
             itemsPanel.Visible = IsRunMode;
             skillsPanel.Visible = IsRunMode;
+            chipRackPanel.Visible = IsRunMode;
             controlLabel.Text = isSoloMode ? "YOUR MOVE" : "DEALER CONTROLS";
 
             // solo: dealing is automatic, so only two big HIT / STAND buttons
@@ -361,6 +367,14 @@ namespace Blackjack_course
             RefreshTable();
         }
 
+        // run mode: lays a special chip on the bet, or takes it off again
+        private void ToggleBetChip(int slot)
+        {
+            if (!IsRunMode || slot >= run.ChipRack.Count) return;
+            table.ToggleBetChip(run.ChipRack[slot].Chip);
+            RefreshTable();
+        }
+
         // run mode: uses the active skill in this slot
         private void UseSkill(int slot)
         {
@@ -385,6 +399,7 @@ namespace Blackjack_course
             {
                 if (isSoloMode && (table.SoloBet <= 0 || table.SoloBet > table.Players[0].Chips)) return;
                 string betLog = table.NextMove("deal");
+                if (table.BetChip != null) run?.SpendChip(table.BetChip);
                 Log(isSoloMode ? betLog : "Bets placed.");
             }
 
@@ -410,7 +425,8 @@ namespace Blackjack_course
             if (table.State == GameState.Done && !payoutAnimated)
             {
                 payoutAnimated = true;
-                if (IsRunMode) outcome = run.RecordHand(table.Players[0].Chips, table.Players[0].LastCoins);
+                if (IsRunMode) outcome = run.RecordHand(table.Players[0].Chips, table.Players[0].LastCoins,
+                    table.BetChip != null && table.BetChip.FreeHand);
                 for (int i = 0; i < table.Players.Count && i < playerSeats.Length; i++)
                     playerSeats[i].PlayMoneyEffect(table.Players[i].LastNet, table.Players[i].Chips);
             }
@@ -607,9 +623,30 @@ namespace Blackjack_course
             if (CanOpenOverlay) levelsScreen.Open(TableSnapshot(), run);
         }
 
-        private void OpenRoulette()
+        private bool CanOpenGame => CanOpenOverlay && shopScreen.IsOpen && shopScreen.OnShopPage;
+
+        // picture of the shop, also used behind the game that is picked in the game room
+        private Bitmap gameRoomSnapshot;
+
+        private void OpenGameRoom()
         {
-            if (CanOpenOverlay && shopScreen.OnShopPage) rouletteScreen.Open(TableSnapshot(), run);
+            if (!CanOpenGame) return;
+            gameRoomSnapshot?.Dispose();
+            gameRoomSnapshot = TableSnapshot();
+            gameRoomScreen.Open(new Bitmap(gameRoomSnapshot), run);
+        }
+
+        // from the game room to a game
+        private void OpenGame(Action<Bitmap, RunState> open)
+        {
+            gameRoomScreen.Close();
+            open(new Bitmap(gameRoomSnapshot), run);
+        }
+
+        private void RefreshShopAndTable()
+        {
+            shopScreen.RefreshShop();
+            RefreshTable();
         }
 
         // cards on the table that are drawn face down right now (same rules as RefreshTable)
@@ -641,7 +678,7 @@ namespace Blackjack_course
             return bmp;
         }
 
-        // keyboard: ESC menu, D deck, M multipliers, N next level, H hit, S stand, 1-3 use item, Q/W/E use skill, SPACE/ENTER deal or skip the countdown
+        // keyboard: ESC menu, D deck, M multipliers, N next level, H hit, S stand, 1-3 use item, Q/W/E use skill, 4-7 special chip, G game room (shop), SPACE/ENTER deal or skip the countdown
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             if (pauseMenu.IsOpen)
@@ -654,9 +691,10 @@ namespace Blackjack_course
                 OverlayScreen overlay = OpenOverlay;
                 // the key that opened it also closes it
                 bool sameKey = (keyData == Keys.D && overlay == deckScreen) || (keyData == Keys.M && overlay == multipliersScreen) ||
-                               (keyData == Keys.N && overlay == levelsScreen);
+                               (keyData == Keys.N && overlay == levelsScreen) || (keyData == Keys.G && overlay == gameRoomScreen);
                 if (keyData == Keys.Escape || sameKey) { overlay.Close(); return true; }
                 if (keyData == Keys.Enter || keyData == Keys.Space) { overlay.Accept(); return true; }
+                if (overlay.HandleKey(keyData)) return true;
             }
             else if (shopScreen.IsOpen)
             {
@@ -668,7 +706,7 @@ namespace Blackjack_course
                 {
                     if (keyData == Keys.M) { OpenMultipliers(); return true; }
                     if (keyData == Keys.N) { OpenLevels(); return true; }
-                    if (keyData == Keys.S) { OpenRoulette(); return true; }
+                    if (keyData == Keys.G) { OpenGameRoom(); return true; }
                 }
                 return base.ProcessCmdKey(ref msg, keyData);
             }
@@ -696,6 +734,10 @@ namespace Blackjack_course
                     case Keys.Q: UseSkill(0); return true;
                     case Keys.W: UseSkill(1); return true;
                     case Keys.E: UseSkill(2); return true;
+                    case Keys.D4: case Keys.NumPad4: ToggleBetChip(0); return true;
+                    case Keys.D5: case Keys.NumPad5: ToggleBetChip(1); return true;
+                    case Keys.D6: case Keys.NumPad6: ToggleBetChip(2); return true;
+                    case Keys.D7: case Keys.NumPad7: ToggleBetChip(3); return true;
                     case Keys.Space:
                     case Keys.Enter:
                         if (autoStep == AutoStep.NextRound) RunAutoStep();
@@ -726,6 +768,7 @@ namespace Blackjack_course
         {
             if (table == null || table.State != GameState.Betting) return;
             table.SetSoloBet(0);
+            if (table.BetChip != null) table.ToggleBetChip(table.BetChip); // the special chip comes back too
             RefreshTable();
         }
 
@@ -751,6 +794,7 @@ namespace Blackjack_course
                 coinsLabel.Text = $"COINS: {run.Coins}   CLEAR: +{level.CoinReward}";
                 itemsPanel.Show(run, table);
                 skillsPanel.Show(run, table);
+                chipRackPanel.Show(run, table);
             }
             else
             {
@@ -790,7 +834,7 @@ namespace Blackjack_course
                 bool showPendingBet = isSoloMode && state == GameState.Betting;
                 int bet = showPendingBet ? table.SoloBet : p.CurrentBet;
                 int bank = showPendingBet ? p.Chips - table.SoloBet : p.Chips;
-                seat.SetMoney(bet, bank);
+                seat.SetMoney(bet, bank, state != GameState.Done ? table.BetChip?.Icon : null);
                 seat.Active = isSoloMode && state == GameState.PlayerTurns;
 
                 if (state == GameState.Done) ShowResultBadge(seat, p);
@@ -858,7 +902,7 @@ namespace Blackjack_course
             int chips = table.Players.Count > 0 ? table.Players[0].Chips : 0;
             foreach (ChipButton chip in chipButtons)
                 chip.Enabled = isSoloMode && isBetting && table.SoloBet + chip.ChipValue <= chips;
-            clearBetBtn.Enabled = isSoloMode && isBetting && table.SoloBet > 0;
+            clearBetBtn.Enabled = isSoloMode && isBetting && (table.SoloBet > 0 || table.BetChip != null);
             placeBetBtn.Enabled = isSoloMode && isBetting && canAffordBet && table.SoloBet <= chips;
         }
 

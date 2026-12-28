@@ -39,9 +39,15 @@ namespace Blackjack_course
 
         // bought items waiting to be used, kept between levels
         public const int ItemSlots = 3;
-        private readonly List<Item> items = new List<Item>();
-        public IReadOnlyList<Item> Items => items;
+        private readonly List<ItemSlot> items = new List<ItemSlot>();
+        public IReadOnlyList<ItemSlot> Items => items;
         public bool ItemSlotsFull => items.Count >= ItemSlots;
+
+        // special chips for your bets, chips of the same kind share a place in the rack
+        public const int ChipSlots = 4;
+        private readonly List<ChipStack> chipRack = new List<ChipStack>();
+        public IReadOnlyList<ChipStack> ChipRack => chipRack;
+        private bool ChipRackFullFor(SpecialChip chip) => chipRack.Count >= ChipSlots && chipRack.All(s => s.Chip != chip);
 
         // active skills: usable every round, ready again when the next round starts
         public const int MaxSkills = 3;
@@ -60,6 +66,19 @@ namespace Blackjack_course
         public int SpinsThisShop { get; private set; }
         public int SpinCost => Roulette.SpinBaseCost + SpinsThisShop;
         public bool CanSpin => Coins >= SpinCost;
+
+        // higher or lower: turns a card of your deck into a special card. A started game stays
+        // open when you leave the table, null = none in this shop yet
+        public HighLowGame HighLow { get; private set; }
+        public int HighLowsThisShop { get; private set; }
+        public int HighLowCost => HighLowGame.BaseCost + HighLowsThisShop;
+        public bool CanPlayHighLow => Coins >= HighLowCost;
+
+        // dice table: roll for more uses of an item
+        public int RollsThisShop { get; private set; }
+        public int RollCost => ItemDice.BaseCost + RollsThisShop;
+        public bool CanRollFor(int slot) => slot >= 0 && slot < items.Count &&
+                                            items[slot].Uses < ItemDice.MaxUses && Coins >= RollCost;
 
         // set when the current level is cleared: what it paid and what the shop sells after it
         public LevelReward LastReward { get; private set; }
@@ -92,12 +111,12 @@ namespace Blackjack_course
         }
 
         // called after every finished hand with the player's chip count
-        // and the coins special cards earned in it
-        public LevelOutcome RecordHand(int chipsNow, int coinsEarned = 0)
+        // and the coins special cards and chips earned in it. A free hand doesn't use up one of the hands
+        public LevelOutcome RecordHand(int chipsNow, int coinsEarned = 0, bool freeHand = false)
         {
             Chips = chipsNow;
             Coins += coinsEarned;
-            HandsPlayed++;
+            if (!freeHand) HandsPlayed++;
             if (LevelProfit >= CurrentLevel.TargetProfit) return LevelOutcome.Cleared;
             if (Chips <= 0 || HandsLeft <= 0) return LevelOutcome.Failed;
             return LevelOutcome.Playing;
@@ -113,6 +132,9 @@ namespace Blackjack_course
             RerollsThisShop = 0;
             RemovalsThisShop = 0;
             SpinsThisShop = 0;
+            RollsThisShop = 0;
+            HighLowsThisShop = 0;
+            HighLow = null;
             return LastReward;
         }
 
@@ -129,23 +151,41 @@ namespace Blackjack_course
             return true;
         }
 
-        // items and active skills also need a free slot
+        // items, chips and active skills also need a free slot
         public bool CanBuy(ShopOffer offer) => offer != null && !offer.Sold && offer.Price <= Coins &&
                                                !SlotsFullFor(offer);
 
         public bool SlotsFullFor(ShopOffer offer) => offer != null &&
-            ((offer.Item != null && ItemSlotsFull) || (offer.Skill is ActiveSkill && SkillSlotsFull));
+            ((offer.Item != null && ItemSlotsFull) || (offer.Chip != null && ChipRackFullFor(offer.Chip)) ||
+             (offer.Skill is ActiveSkill && SkillSlotsFull));
 
         public bool Buy(ShopOffer offer)
         {
             if (!CanBuy(offer)) return false;
             Coins -= offer.Price;
             offer.Sold = true;
-            if (offer.Item != null) items.Add(offer.Item);
+            if (offer.Item != null) items.Add(new ItemSlot(offer.Item));
+            if (offer.Chip != null) AddChips(offer.Chip, offer.Copies);
             if (offer.Skill != null) AddSkill(offer.Skill);
             for (int i = 0; i < offer.Copies && offer.Card != null; i++)
                 Deck.Add(offer.Card.Copy());
             return true;
+        }
+
+        private void AddChips(SpecialChip chip, int amount)
+        {
+            ChipStack stack = chipRack.FirstOrDefault(s => s.Chip == chip);
+            if (stack == null) chipRack.Add(stack = new ChipStack(chip));
+            stack.Add(amount);
+        }
+
+        // the bet is placed: the special chip on it leaves the rack
+        public void SpendChip(SpecialChip chip)
+        {
+            ChipStack stack = chipRack.FirstOrDefault(s => s.Chip == chip);
+            if (stack == null) return;
+            stack.TakeOne();
+            if (stack.Count == 0) chipRack.Remove(stack);
         }
 
         private void AddSkill(Skill skill)
@@ -202,13 +242,68 @@ namespace Blackjack_course
             return result;
         }
 
-        // uses the item in this slot on the table and empties the slot.
+        // sits down at the table: new cards to choose from, unless a game is still open
+        public HighLowGame OpenHighLow()
+        {
+            bool open = HighLow != null && (HighLow.State == HighLowState.Guessing ||
+                (HighLow.State == HighLowState.Choosing && HighLow.Choices.All(Deck.Cards.Contains)));
+            if (!open) HighLow = new HighLowGame(Deck);
+            return HighLow;
+        }
+
+        // pays and puts this card at stake
+        public bool StartHighLow(Card card)
+        {
+            if (HighLow == null || HighLow.State != HighLowState.Choosing || !CanPlayHighLow) return false;
+            Coins -= HighLowCost;
+            HighLowsThisShop++;
+            HighLow.Choose(card);
+            return true;
+        }
+
+        public void GuessHighLow(bool higher)
+        {
+            if (HighLow == null || HighLow.State != HighLowState.Guessing) return;
+            HighLow.Guess(higher);
+            if (HighLow.State == HighLowState.Won) TakeHighLowPrize();
+        }
+
+        // stops with the prize you have now, does nothing without a right guess
+        public void StopHighLow()
+        {
+            if (HighLow == null || HighLow.State != HighLowState.Guessing) return;
+            HighLow.Stop();
+            if (HighLow.State == HighLowState.Won) TakeHighLowPrize();
+        }
+
+        // the card at stake is swapped for a special one with the same rank and suit
+        private void TakeHighLowPrize()
+        {
+            Card card = HighLow.Chosen;
+            Deck.Remove(card);
+            Deck.Add(new Card(card.Rank, card.Suit, card.CardImage, HighLow.Prize));
+        }
+
+        // pays for a roll: the item gets more uses or breaks. null when it can't be rolled for
+        public DiceResult RollDice(int slot)
+        {
+            if (!CanRollFor(slot)) return null;
+            Coins -= RollCost;
+            RollsThisShop++;
+            DiceResult result = ItemDice.Roll(items[slot].Item);
+            if (result.Breaks) items.RemoveAt(slot);
+            else items[slot].AddUses(result.ExtraUses);
+            return result;
+        }
+
+        // uses the item in this slot on the table, the slot is empty after the last use.
         // returns the text for the log, empty when it can't be used now
         public string UseItem(int slot, Table table)
         {
-            if (slot < 0 || slot >= items.Count || !table.CanUseItem(items[slot])) return "";
-            string log = table.UseItem(items[slot]);
-            items.RemoveAt(slot);
+            if (slot < 0 || slot >= items.Count || !table.CanUseItem(items[slot].Item)) return "";
+            string log = table.UseItem(items[slot].Item);
+            items[slot].TakeUse();
+            if (items[slot].Uses == 0) items.RemoveAt(slot);
             return log;
         }
 
@@ -230,6 +325,7 @@ namespace Blackjack_course
         public bool AdvanceLevel()
         {
             if (IsLastLevel) return false;
+            StopHighLow(); // don't lose a prize that was not taken yet
             LevelIndex++;
             if (LevelIndex >= CurrentStage.Levels.Count)
             {

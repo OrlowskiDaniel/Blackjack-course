@@ -4,11 +4,13 @@ using System.Windows.Forms;
 
 namespace Blackjack_course
 {
-    // one item slot on the table: the item's icon, its bonus and what your total becomes when you use it
+    // one item slot on the table: the item's icon, its bonus, the uses left when there
+    // is more than one, and what your total becomes when you use it
     public class ItemSlotView : PixelControl
     {
         private readonly int number; // 1, 2, 3: also the key that uses the slot
         private Item item;
+        private int uses;
         private string info = "";
         private bool usable;
         private bool hover;
@@ -18,10 +20,11 @@ namespace Blackjack_course
             this.number = number;
         }
 
-        // slotItem = null shows an empty slot
-        public void SetItem(Item slotItem, string infoText, bool canUse)
+        // slot = null shows an empty slot
+        public void SetItem(ItemSlot slot, string infoText, bool canUse)
         {
-            item = slotItem;
+            item = slot?.Item;
+            uses = slot?.Uses ?? 0;
             info = infoText;
             usable = canUse;
             Cursor = usable ? Cursors.Hand : Cursors.Default;
@@ -50,6 +53,9 @@ namespace Blackjack_course
 
             PixelAssets.DrawText(g, number.ToString(), PixelAssets.Font(12f), Pal.Muted,
                 new Rectangle(9, 7, 20, 14), StringAlignment.Near);
+            if (uses > 1)
+                PixelAssets.DrawText(g, "X" + uses, PixelAssets.Font(12f), Pal.Gold,
+                    new Rectangle(26, 7, 30, 14), StringAlignment.Near);
             PixelAssets.DrawText(g, item.Symbol, PixelAssets.Font(20f), usable ? Color.White : Pal.Cream,
                 new Rectangle(Width - 58, 5, 50, 22), StringAlignment.Far);
             PixelAssets.DrawText(g, info, PixelAssets.Font(12f), Pal.Cream,
@@ -101,12 +107,13 @@ namespace Blackjack_course
             hint.Text = run.Items.Count == 0 ? "BUY ITEMS IN THE SHOP" : yourTurn ? "CHANGES YOUR LAST CARD" : "USE ON YOUR TURN";
             for (int i = 0; i < slots.Length; i++)
             {
-                Item item = i < run.Items.Count ? run.Items[i] : null;
+                ItemSlot slot = i < run.Items.Count ? run.Items[i] : null;
+                Item item = slot?.Item;
                 bool canUse = item != null && table.CanUseItem(item);
                 string info = "";
                 if (canUse) info = $"{table.Players[0].Hands[0].Total} > {table.TotalWithItem(item)}";
                 else if (item != null && yourTurn) info = "TOO HIGH";
-                slots[i].SetItem(item, info, canUse);
+                slots[i].SetItem(slot, info, canUse);
             }
         }
     }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -25,6 +26,21 @@ namespace Blackjack_course
             Price = price;
             Icon = PixelAssets.Load($"items/{iconName}.png");
         }
+    }
+
+    // an item the player owns, with the uses that are left. Normally one, the dice table can add more
+    public class ItemSlot
+    {
+        public Item Item { get; }
+        public int Uses { get; private set; } = 1;
+
+        public ItemSlot(Item item)
+        {
+            Item = item;
+        }
+
+        public void AddUses(int amount) => Uses = Math.Min(ItemDice.MaxUses, Uses + amount);
+        public void TakeUse() => Uses--;
     }
 
     // every item the shop can sell. Balancing: edit the values and prices here
