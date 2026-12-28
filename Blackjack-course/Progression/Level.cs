@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Drawing;
 
 namespace Blackjack_course
@@ -24,6 +26,9 @@ namespace Blackjack_course
         // and a colour laid over the felt, used when the image is missing
         public string BackgroundFile { get; set; }
         public Color Tint { get; set; } = Color.Transparent;
+
+        // makes the moving effects on the table, empty for a normal level
+        public List<Func<ParticleEffect>> Effects { get; } = new List<Func<ParticleEffect>>();
 
         public bool IsSpecial => Kind == LevelKind.Special;
     }

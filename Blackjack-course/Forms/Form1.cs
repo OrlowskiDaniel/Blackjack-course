@@ -87,6 +87,7 @@ namespace Blackjack_course
 
             overlays = new OverlayScreen[] { deckScreen, multipliersScreen, levelsScreen, gameRoomScreen, rouletteScreen, highLowScreen, diceScreen };
 
+            gamePanel.IsCovered = () => pauseMenu.IsOpen || shopScreen.IsOpen || OpenOverlay != null;
             flowTimer.Tick += flowTimer_Tick;
             flowTimer.Start();
 
@@ -147,7 +148,7 @@ namespace Blackjack_course
             pauseMenu.Close();
             shopScreen.Close();
             run = null;
-            tableBg.ClearTheme();
+            ClearTheme();
             gamePanel.Visible = false;
             modeSelectionPanel.Visible = false;
             logoView.Visible = true;
@@ -252,7 +253,7 @@ namespace Blackjack_course
                 StartLevel();
                 return;
             }
-            tableBg.ClearTheme();
+            ClearTheme();
 
             table = new Table(shoeSize, isSoloMode ? 1 : playerCount, isSoloMode);
 
@@ -285,6 +286,7 @@ namespace Blackjack_course
 
             Image background = level.BackgroundFile != null ? PixelAssets.Load(level.BackgroundFile) : null;
             tableBg.SetTheme(background, level.Tint);
+            gamePanel.Play(level.Effects.Select(newEffect => newEffect()));
 
             ClearCardDisplay();
             logBox.Clear();
@@ -293,6 +295,13 @@ namespace Blackjack_course
             if (level.IsSpecial) Log($"Special rule: {level.EffectLine1} {level.EffectLine2}");
             RefreshTable();
             ShowLevelIntro();
+        }
+
+        // back to the normal table
+        private void ClearTheme()
+        {
+            tableBg.ClearTheme();
+            gamePanel.Play(new ParticleEffect[0]);
         }
 
         private string LevelTitle(Level level) =>
@@ -431,6 +440,7 @@ namespace Blackjack_course
             if (table.State == GameState.Done && !payoutAnimated)
             {
                 payoutAnimated = true;
+                gamePanel.Surge(); // the effects of a special level react to the end of the hand
                 if (IsRunMode) outcome = run.RecordHand(table.Players[0].Chips, table.Players[0].LastCoins,
                     table.BetChip != null && table.BetChip.FreeHand);
                 for (int i = 0; i < table.Players.Count && i < playerSeats.Length; i++)

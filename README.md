@@ -57,8 +57,8 @@ Most blackjack training focuses on player strategy. This simulator flips that �
   | LOAN SHARK | a loss costs half your bet extra | 3 |
   | SHORT NIGHT | 2 hands less | 3 |
 
-  Rules live in Progression/SpecialRules.cs. A picture with the name from that file in Resources/backgrounds replaces the coloured felt
-- Endless mode - after stage 8 you can go on or return to the main menu. The first endless stage asks 6 times more, and that factor itself grows by half every stage. Special levels are DOUBLE TROUBLE: two random rules at once. Big amounts are shown short ($1.25M) and the betting chips get bigger with your bank
+  Rules live in Progression/SpecialRules.cs. Every rule has its own background (Resources/backgrounds) and its own moving effect on the felt, such as embers, fog, snow, falling coins or a shark fin. The effects speed up for a moment when a hand ends and wait while a menu is open. They live in UI/ParticleEffects.cs
+- Endless mode - after stage 8 you can go on or return to the main menu. The first endless stage asks 6 times more, and that factor itself grows by half every stage. Special levels are DOUBLE TROUBLE: two random rules at once, with the effects of both. Big amounts are shown short ($1.25M) and the betting chips get bigger with your bank
 - Special hands in Run Mode - blackjack x1.5, 21 x1.25, five cards x2, flush x1.5, 777 x3 multiply the win and stack with each other; push returns the bet x1. The values live in Progression/SpecialHands.cs and can be buffed during a run
 - Multipliers and next level buttons in Run Mode - on the table and in the shop. MULTIPLIERS (M) lists every multiplier of the run with its current value, NEXT LEVEL (N, called LEVEL INFO in the shop) shows the 3 levels of the stage: cleared levels, where you are, and the goal and special rule of the ones that are coming. After a special level it shows the next stage
 - Special chips in Run Mode - the shop sells 2 kinds after every level, the rack on the table holds 4 kinds. While you bet, click a chip (or press 4 / 5 / 6 / 7) to lay it on your bet, one per hand; again or CLEAR takes it off. The chip is used up when the bet is placed:
@@ -142,6 +142,8 @@ Blackjack-course/
 ├── UI/
 │   ├── PixelAssets.cs    # asset loading, palette, drawing helpers
 │   ├── PixelControls.cs  # pixel buttons, panels, labels, steppers, countdown bar, chips, log
+│   ├── ParticleEffects.cs # moving effects of the special levels
+│   ├── EffectPanel.cs    # plays them on the felt between the controls
 │   ├── CardArt.cs        # frame and tag of special cards
 │   ├── ChipRack.cs       # special chips on the table in run mode
 │   ├── ItemSlots.cs      # item slots on the table in run mode
@@ -157,6 +159,7 @@ Blackjack-course/
 │   └── SeatView.cs       # a seat: cards, hand value, bet chips, result badge
 ├── Properties/           # application settings and embedded resources
 ├── Resources/
+│   ├── backgrounds/      # tables of the special levels
 │   ├── cards/
 │   ├── chips/            # special chips are in chips/special
 │   ├── items/            # item icons

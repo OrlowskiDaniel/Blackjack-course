@@ -57,6 +57,8 @@ namespace Blackjack_course
                 else PixelAssets.FillNotched(g, Pal.Red, new Rectangle(cx, cy, w, h));
             }
 
+            // dark plate, so the text can be read on every background
+            PixelAssets.FillNotched(g, Color.FromArgb(190, Pal.Ink), new Rectangle((Width - 136) / 2, Height - LabelHeight, 136, LabelHeight));
             PixelAssets.DrawText(g, $"DECK: {cardsLeft}", PixelAssets.Font(16f), hover ? Color.White : Pal.Gold,
                 new Rectangle(0, Height - LabelHeight + 2, Width, 20));
             PixelAssets.DrawText(g, "CLICK OR D", PixelAssets.Font(12f), Pal.Muted,

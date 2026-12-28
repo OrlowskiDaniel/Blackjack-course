@@ -112,6 +112,10 @@
     <Compile Include="UI\DiceScreen.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="UI\ParticleEffects.cs" />
+    <Compile Include="UI\EffectPanel.cs">
+      <SubType>Component</SubType>
+    </Compile>
     <Compile Include="UI\ItemSlots.cs">
       <SubType>Component</SubType>
     </Compile>

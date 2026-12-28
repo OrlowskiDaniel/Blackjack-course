@@ -315,12 +315,15 @@ namespace Blackjack_course
 
         private Image customImage;
         private Color tint = Color.Transparent;
+        private Bitmap scaled; // the finished background. Every see-through control paints it, so it has to be fast
 
         // special levels: their own background image (if it exists) or a colour over the normal felt
         public void SetTheme(Image image, Color overlay)
         {
             customImage = image;
             tint = overlay;
+            scaled?.Dispose();
+            scaled = null;
             Invalidate(true);
         }
 
@@ -328,7 +331,24 @@ namespace Blackjack_course
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
-            var g = e.Graphics;
+            if (ClientSize.Width == 0 || ClientSize.Height == 0) return;
+            if (scaled == null || scaled.Size != ClientSize)
+            {
+                scaled?.Dispose();
+                scaled = new Bitmap(ClientSize.Width, ClientSize.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                using (var g = Graphics.FromImage(scaled)) PaintTheme(g);
+            }
+            e.Graphics.DrawImageUnscaled(scaled, 0, 0);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) scaled?.Dispose();
+            base.Dispose(disposing);
+        }
+
+        private void PaintTheme(Graphics g)
+        {
             Image bg = DesignMode ? null : (customImage ?? PixelAssets.TableBackground);
             if (bg == null)
             {

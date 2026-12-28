@@ -39,7 +39,7 @@
             this.soloModeButton = new Blackjack_course.PixelButton();
             this.runModeButton = new Blackjack_course.PixelButton();
             this.backButton = new Blackjack_course.PixelButton();
-            this.gamePanel = new System.Windows.Forms.Panel();
+            this.gamePanel = new Blackjack_course.EffectPanel();
             this.statusPanel = new Blackjack_course.PixelPanel();
             this.modeLabel = new Blackjack_course.PixelLabel();
             this.gameStateLabel = new Blackjack_course.PixelLabel();
@@ -498,7 +498,7 @@
         private Blackjack_course.PixelButton runModeButton;
         private Blackjack_course.PixelButton soloModeButton;
         private Blackjack_course.PixelButton backButton;
-        private System.Windows.Forms.Panel gamePanel;
+        private Blackjack_course.EffectPanel gamePanel;
         private Blackjack_course.PixelPanel statusPanel;
         private Blackjack_course.PixelLabel modeLabel;
         private Blackjack_course.PixelLabel gameStateLabel;
