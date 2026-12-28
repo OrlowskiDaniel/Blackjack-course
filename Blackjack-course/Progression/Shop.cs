@@ -7,7 +7,8 @@ namespace Blackjack_course
     public enum ShopSection
     {
         Items,    // rerollable: the REROLL button replaces these
-        Vault,    // special cards for your deck. Fixed: stays the same for the whole shop visit
+        Chips,    // special chips to lay on a bet. Fixed: stays the same for the whole shop visit
+        Vault,    // special cards for your deck, fixed too
         Skills,   // active skills and passives you keep for the whole run: fixed too, stronger
     }
 
@@ -16,9 +17,10 @@ namespace Blackjack_course
     {
         public ShopSection Section { get; set; }
         public Item Item { get; set; } // goes into an item slot when bought, null for other offers
+        public SpecialChip Chip { get; set; } // goes into the chip rack when bought, null for other offers
         public Card Card { get; set; } // goes into your deck when bought, null for other offers
         public Skill Skill { get; set; } // kept for the whole run, null for other offers
-        public int Copies { get; set; } // how many of the card you get
+        public int Copies { get; set; } // how many of the card or chip you get
         public string Name { get; set; }
         public string Line1 { get; set; } = "";
         public string Line2 { get; set; } = "";
@@ -41,6 +43,7 @@ namespace Blackjack_course
         public static List<ShopOffer> RollOffers(RunState run)
         {
             return RollSection(ShopSection.Items, run)
+                .Concat(RollSection(ShopSection.Chips, run))
                 .Concat(RollSection(ShopSection.Vault, run))
                 .Concat(RollSection(ShopSection.Skills, run))
                 .ToList();
@@ -49,6 +52,7 @@ namespace Blackjack_course
         // new offers for one shelf
         public static List<ShopOffer> RollSection(ShopSection section, RunState run)
         {
+            if (section == ShopSection.Chips) return RollChips(SlotCount(section));
             if (section == ShopSection.Vault) return RollCards(SlotCount(section));
             if (section == ShopSection.Skills) return RollSkills(SlotCount(section), run);
 
@@ -57,7 +61,7 @@ namespace Blackjack_course
                 Section = section,
                 Item = item,
                 Name = item.Name,
-                Line1 = $"YOUR LAST CARD {item.Symbol}",
+                Line1 = $"LAST CARD {item.Symbol}",
                 Line2 = "ONE USE",
                 Price = item.Price
             }).ToList();
@@ -73,6 +77,20 @@ namespace Blackjack_course
                 Line1 = skill.Description,
                 Line2 = skill.UsageText,
                 Price = skill.Price
+            }).ToList();
+        }
+
+        private static List<ShopOffer> RollChips(int count)
+        {
+            return ChipCatalog.Pick(count).Select(chip => new ShopOffer
+            {
+                Section = ShopSection.Chips,
+                Chip = chip,
+                Copies = chip.Copies,
+                Name = $"{chip.Name} CHIP",
+                Line1 = chip.Description,
+                Line2 = $"{chip.Copies} CHIPS, ONE PER BET",
+                Price = chip.Price
             }).ToList();
         }
 

@@ -26,6 +26,7 @@ namespace Blackjack_course
         private bool active;
         private int bet;
         private int bank;
+        private Image betChip; // special chip on top of the bet, null for none
         private string badgeText = "";
         private Color badgeColor = Pal.Green;
 
@@ -105,8 +106,9 @@ namespace Blackjack_course
             Invalidate();
         }
 
-        public void SetMoney(int currentBet, int chipsInBank)
+        public void SetMoney(int currentBet, int chipsInBank, Image topChip = null)
         {
+            betChip = topChip;
             bet = currentBet;
             bank = chipsInBank;
             Invalidate();
@@ -321,7 +323,9 @@ namespace Blackjack_course
                 int y = baseY - chipSize / 2 - i * 6;
                 g.DrawImage(chip, new Rectangle(cx, y, chipSize, chipSize));
             }
-            if (chips.Count == 0)
+            if (betChip != null)
+                g.DrawImage(betChip, new Rectangle(cx, baseY - chipSize / 2 - chips.Count * 6, chipSize, chipSize));
+            else if (chips.Count == 0)
             {
                 using (var pen = new Pen(Color.FromArgb(80, Pal.Cream), 2) { DashPattern = new float[] { 2, 2 } })
                     g.DrawEllipse(pen, cx + 6, baseY - chipSize / 2 + 6, chipSize - 12, chipSize - 12);
@@ -369,7 +373,7 @@ namespace Blackjack_course
             }
 
             // floating +$ / -$ text that pops in, rises and fades out
-            string text = effectNet > 0 ? "+$" + effectNet : effectNet < 0 ? "-$" + (-effectNet) : "PUSH";
+            string text = effectNet > 0 ? "+$" + effectNet : effectNet < 0 ? "-$" + (-effectNet) : "+$0";
             Color color = effectNet > 0 ? PixelAssets.Lighten(Pal.Green, 0.25f)
                         : effectNet < 0 ? Pal.Red : Pal.Blue;
             double rise = Math.Min(1.0, ms / EffectMs);
