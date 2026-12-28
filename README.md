@@ -41,6 +41,24 @@ Most blackjack training focuses on player strategy. This simulator flips that �
 - Every card is shown - hands fan out as cards are dealt (with a slide-in animation), the dealer's hole card stays face down during your turn in Solo mode
 - Chip betting in Solo Blackjack - click $1 / $5 / $25 / $100 / $500 chips to build your bet, bets show as chip stacks on the table
 - Round results - WIN / PUSH / LOSE / BUST badges with the amount won or lost, plus a money animation (floating +$ / -$, coins bursting out on a win, the lost bet dropping away on a loss, the bank counting to its new amount)
+- Stages in Run Mode - a run has 8 stages of two normal levels and one special level. The goals of stage 1 to 3 are set by hand, after that every stage asks 4 times more. Numbers live in Progression/StageCatalog.cs
+- Random special levels in Run Mode - every run picks 8 of these 10 rules in a random order, one per stage:
+
+  | Special level | Rule | From stage |
+  | --- | --- | --- |
+  | THE IRON RULE | pushes count as losses | 1 |
+  | BLIND DEAL | your first card is face down while you bet | 1 |
+  | PLAIN TABLE | special hands pay nothing extra | 1 |
+  | HIGH ROLLER | bet at least a quarter of your chips | 1 |
+  | ONE MORE CARD | only one hit per hand | 1 |
+  | EMPTY POCKETS | no items, skills or special chips | 2 |
+  | TABLE LIMIT | bet at most a quarter of your chips | 2 |
+  | THE GREEDY HOUSE | the dealer hits until 18 and the open card is hidden while you bet | 3 |
+  | LOAN SHARK | a loss costs half your bet extra | 3 |
+  | SHORT NIGHT | 2 hands less | 3 |
+
+  Rules live in Progression/SpecialRules.cs. A picture with the name from that file in Resources/backgrounds replaces the coloured felt
+- Endless mode - after stage 8 you can go on or return to the main menu. The first endless stage asks 6 times more, and that factor itself grows by half every stage. Special levels are DOUBLE TROUBLE: two random rules at once. Big amounts are shown short ($1.25M) and the betting chips get bigger with your bank
 - Special hands in Run Mode - blackjack x1.5, 21 x1.25, five cards x2, flush x1.5, 777 x3 multiply the win and stack with each other; push returns the bet x1. The values live in Progression/SpecialHands.cs and can be buffed during a run
 - Multipliers and next level buttons in Run Mode - on the table and in the shop. MULTIPLIERS (M) lists every multiplier of the run with its current value, NEXT LEVEL (N, called LEVEL INFO in the shop) shows the 3 levels of the stage: cleared levels, where you are, and the goal and special rule of the ones that are coming. After a special level it shows the next stage
 - Special chips in Run Mode - the shop sells 2 kinds after every level, the rack on the table holds 4 kinds. While you bet, click a chip (or press 4 / 5 / 6 / 7) to lay it on your bet, one per hand; again or CLEAR takes it off. The chip is used up when the bet is placed:
@@ -117,6 +135,7 @@ Blackjack-course/
 │   ├── Dealer.cs
 │   ├── Deck.cs
 │   ├── Hand.cs
+│   ├── Money.cs          # short text for big amounts
 │   ├── Player.cs
 │   ├── Shoe.cs
 │   └── Table.cs

@@ -279,7 +279,7 @@ namespace Blackjack_course
             Level level = run.CurrentLevel;
 
             table = new Table(RunState.ShoeDecks, 1, true, level.Rules, run.Chips, run.Specials, run.Deck);
-            table.SetSoloBet(table.SoloBet);
+            table.SetSoloBet(Math.Max(table.MinBet, table.SoloBet * PixelAssets.ChipUnit(run.Chips)));
             for (int i = 0; i < playerSeats.Length; i++)
                 playerSeats[i].Visible = i == 0;
 
@@ -288,7 +288,7 @@ namespace Blackjack_course
 
             ClearCardDisplay();
             logBox.Clear();
-            Log($"Stage {run.CurrentStage.Number} - {LevelTitle(level)}: win ${level.TargetProfit} in {level.HandLimit} hands." +
+            Log($"Stage {run.CurrentStage.Number} - {LevelTitle(level)}: win {Money.Text(level.TargetProfit)} in {level.HandLimit} hands." +
                 (table.WinMultiplier != 1f ? $" Wins pay x{table.WinMultiplier:0.##}." : ""));
             if (level.IsSpecial) Log($"Special rule: {level.EffectLine1} {level.EffectLine2}");
             RefreshTable();
@@ -302,7 +302,7 @@ namespace Blackjack_course
         {
             Level level = run.CurrentLevel;
             string title = level.IsSpecial ? level.Name : $"STAGE {run.CurrentStage.Number} - LEVEL {run.LevelIndex + 1}";
-            string line1 = level.IsSpecial ? level.EffectLine1 : $"WIN ${level.TargetProfit} IN {level.HandLimit} HANDS.";
+            string line1 = level.IsSpecial ? level.EffectLine1 : $"WIN {Money.Text(level.TargetProfit)} IN {level.HandLimit} HANDS.";
             string line2 = level.IsSpecial ? level.EffectLine2 : $"WINS PAY X{table.WinMultiplier:0.##} THIS LEVEL.";
             OpenMessageOverTable(title, line1, line2, "START", "MAIN MENU",
                 () => pauseMenu.Close(), ShowMenu);
@@ -315,15 +315,21 @@ namespace Blackjack_course
             RefreshTable();
             if (run.IsLastLevel)
             {
-                OpenMessageOverTable("RUN COMPLETE!", $"YOU BEAT ALL {run.StageCount} STAGES.",
-                    $"FINAL CHIPS: ${run.Chips}   COINS: {run.Coins}",
-                    "NEW RUN", "MAIN MENU", () => { pauseMenu.Close(); StartNewGame(); }, ShowMenu);
+                // the base run is won: stop here or go on for as long as you can
+                OpenMessageOverTable("RUN COMPLETE!", $"YOU BEAT ALL {run.StageCount} STAGES WITH {Money.Text(run.Chips)}.",
+                    "GO ON IN ENDLESS MODE? THE GOALS GROW VERY FAST.",
+                    "ENDLESS", "MAIN MENU", () => { run.StartEndless(); OpenShop(); }, ShowMenu);
                 return;
             }
+            OpenShop();
+        }
 
-            // after every cleared level: coins for the win, then the shop
+        // after every cleared level: coins for the win, then the shop
+        private void OpenShop()
+        {
+            Level level = run.CurrentLevel;
             string title = level.IsSpecial ? $"STAGE {run.CurrentStage.Number} CLEARED!" : "LEVEL CLEARED!";
-            string subtitle = $"YOU WON ${run.LevelProfit} IN {run.HandsPlayed} HANDS (GOAL ${level.TargetProfit}).   CHIPS: ${run.Chips}";
+            string subtitle = $"YOU WON {Money.Text(run.LevelProfit)} IN {run.HandsPlayed} HANDS (GOAL {Money.Text(level.TargetProfit)}).   CHIPS: {Money.Text(run.Chips)}";
             if (level.IsSpecial) subtitle += "   THE NEXT STAGE PAYS MORE, BUT WANTS MORE.";
             string next = level.IsSpecial ? "NEXT STAGE" : "NEXT LEVEL";
             pauseMenu.Close();
@@ -397,7 +403,7 @@ namespace Blackjack_course
 
             if (table.State == GameState.Betting)
             {
-                if (isSoloMode && (table.SoloBet <= 0 || table.SoloBet > table.Players[0].Chips)) return;
+                if (isSoloMode && !table.CanPlaceBet) return;
                 string betLog = table.NextMove("deal");
                 if (table.BetChip != null) run?.SpendChip(table.BetChip);
                 Log(isSoloMode ? betLog : "Bets placed.");
@@ -458,8 +464,8 @@ namespace Blackjack_course
 
             if (isSoloMode)
             {
-                // keep the last bet if it is still affordable
-                table.SetSoloBet(table.SoloBet);
+                // keep the last bet if it is still affordable (and allowed)
+                table.SetSoloBet(Math.Max(table.MinBet, table.SoloBet));
                 string yours = table.Rules.BlindFirstCard ? "face down" : table.Players[0].Hands[0].Total.ToString();
                 string dealers = table.Rules.HideDealerUpCard ? "nothing" : table.Dealer.Hand.Total.ToString();
                 Log($"Your first card: {yours}. Dealer shows {dealers}. Place your bet.");
@@ -471,10 +477,10 @@ namespace Blackjack_course
         {
             switch (p.LastResult)
             {
-                case RoundResult.Win: lastHandText = $"{WinName(p, "WON")} +${p.LastNet}"; lastHandColor = Pal.Green; break;
-                case RoundResult.Push: lastHandText = p.LastNet > 0 ? $"PUSH +${p.LastNet}" : "PUSH, BET RETURNED"; lastHandColor = Pal.Blue; break;
-                case RoundResult.Lose: lastHandText = $"LOST ${-p.LastNet}"; lastHandColor = Pal.Red; break;
-                case RoundResult.Bust: lastHandText = $"BUST, LOST ${-p.LastNet}"; lastHandColor = Pal.Red; break;
+                case RoundResult.Win: lastHandText = $"{WinName(p, "WON")} +{Money.Text(p.LastNet)}"; lastHandColor = Pal.Green; break;
+                case RoundResult.Push: lastHandText = p.LastNet > 0 ? $"PUSH +{Money.Text(p.LastNet)}" : "PUSH, BET RETURNED"; lastHandColor = Pal.Blue; break;
+                case RoundResult.Lose: lastHandText = $"LOST {Money.Text(-p.LastNet)}"; lastHandColor = Pal.Red; break;
+                case RoundResult.Bust: lastHandText = $"BUST, LOST {Money.Text(-p.LastNet)}"; lastHandColor = Pal.Red; break;
                 default: lastHandText = null; break;
             }
         }
@@ -486,8 +492,9 @@ namespace Blackjack_course
                 Level level = run.CurrentLevel;
                 bool broke = run.Chips <= 0;
                 OpenMessageOverTable(broke ? "OUT OF CHIPS" : "LEVEL FAILED",
-                    broke ? "YOU LOST ALL YOUR CHIPS." : $"YOU NEEDED ${level.TargetProfit}, YOU WON ${Math.Max(0, run.LevelProfit)}.",
-                    $"RUN ENDED AT STAGE {run.CurrentStage.Number}. TRY AGAIN?",
+                    broke ? "YOU LOST ALL YOUR CHIPS." : $"YOU NEEDED {Money.Text(level.TargetProfit)}, YOU WON {Money.Text(Math.Max(0, run.LevelProfit))}.",
+                    run.IsEndless ? $"YOU REACHED ENDLESS STAGE {run.CurrentStage.Number - run.StageCount}. TRY AGAIN?"
+                        : $"RUN ENDED AT STAGE {run.CurrentStage.Number} OF {run.StageCount}. TRY AGAIN?",
                     "NEW RUN", "MAIN MENU",
                     () => { pauseMenu.Close(); StartNewGame(); },
                     ShowMenu);
@@ -557,7 +564,7 @@ namespace Blackjack_course
                 SetMeter("ROUND OVER", 1f, Pal.Red);
             else if (autoStep == AutoStep.LevelCleared)
                 SetMeter("LEVEL CLEARED!", 1f, Pal.Gold);
-            else if (isSoloMode && table.State == GameState.Betting && lastHandText != null)
+            else if (isSoloMode && table.State == GameState.Betting && lastHandText != null && table.CanPlaceBet)
                 SetMeter("LAST HAND: " + lastHandText, 1f, lastHandColor);
             else
                 SetMeter(IdleMeterText(), 0f, Pal.Gold);
@@ -578,9 +585,10 @@ namespace Blackjack_course
             {
                 case GameState.Betting:
                     if (!isSoloMode) return "PRESS DEAL TO START THE ROUND";
+                    if (table.SoloBet > 0 && table.SoloBet < table.MinBet) return $"BET AT LEAST {Money.Text(table.MinBet)}";
                     return table.SoloBet > 0 ? "PRESS PLACE BET WHEN YOU ARE READY" : "PICK CHIPS TO PLACE A BET";
                 case GameState.PlayerTurns:
-                    return isSoloMode ? "HIT OR STAND?" : "PLAYERS ARE THINKING...";
+                    return isSoloMode ? table.CanHit ? "HIT OR STAND?" : "NO MORE HITS IN THIS HAND" : "PLAYERS ARE THINKING...";
                 case GameState.DealerTurn:
                     return isSoloMode ? "DEALER IS PLAYING..." : "YOUR CALL: HIT OR STAND";
                 case GameState.Done:
@@ -760,7 +768,7 @@ namespace Blackjack_course
         {
             if (!(sender is ChipButton chip) || table == null) return;
             if (table.State != GameState.Betting) return;
-            table.SetSoloBet(table.SoloBet + chip.ChipValue);
+            table.SetSoloBet(table.SoloBet + chip.Worth);
             RefreshTable();
         }
 
@@ -784,10 +792,10 @@ namespace Blackjack_course
                 // run mode: the status panel shows the level goal instead of the shoe
                 Level level = run.CurrentLevel;
                 // the bet on the table still counts as yours until the hand is decided
-                int profit = table.Players[0].Chips + table.Players[0].CurrentBet - run.ChipsAtLevelStart;
+                long profit = table.Players[0].Chips + table.Players[0].CurrentBet - run.ChipsAtLevelStart;
                 modeLabel.Text = $"STAGE {run.CurrentStage.Number} - {LevelTitle(level)}";
                 modeLabel.ForeColor = level.IsSpecial ? Pal.Red : Pal.Gold;
-                goalMeter.Text = $"GOAL: ${Math.Max(0, profit)} / ${level.TargetProfit}";
+                goalMeter.Text = $"GOAL: {Money.Text(Math.Max(0, profit))} / {Money.Text(level.TargetProfit)}";
                 goalMeter.Progress = (float)profit / level.TargetProfit;
                 goalMeter.BarColor = profit >= level.TargetProfit ? Pal.Green : Pal.Orange;
                 shoeLabel.Text = $"HANDS LEFT: {run.HandsLeft}   WIN X{table.WinMultiplier:0.##}";
@@ -832,8 +840,8 @@ namespace Blackjack_course
                 else seat.SetHand(hand.Cards, -1, ValueText(hand));
 
                 bool showPendingBet = isSoloMode && state == GameState.Betting;
-                int bet = showPendingBet ? table.SoloBet : p.CurrentBet;
-                int bank = showPendingBet ? p.Chips - table.SoloBet : p.Chips;
+                long bet = showPendingBet ? table.SoloBet : p.CurrentBet;
+                long bank = showPendingBet ? p.Chips - table.SoloBet : p.Chips;
                 seat.SetMoney(bet, bank, state != GameState.Done ? table.BetChip?.Icon : null);
                 seat.Active = isSoloMode && state == GameState.PlayerTurns;
 
@@ -855,10 +863,10 @@ namespace Blackjack_course
         {
             switch (p.LastResult)
             {
-                case RoundResult.Win: seat.SetBadge($"{WinName(p, "WIN")} +${p.LastNet}", p.LastSpecials.Count > 0 ? Pal.Purple : Pal.Green); break;
-                case RoundResult.Push: seat.SetBadge(p.LastNet > 0 ? $"PUSH +${p.LastNet}" : "PUSH", Pal.Blue); break;
-                case RoundResult.Lose: seat.SetBadge($"LOSE -${-p.LastNet}", Pal.Red); break;
-                case RoundResult.Bust: seat.SetBadge($"BUST -${-p.LastNet}", Pal.Red); break;
+                case RoundResult.Win: seat.SetBadge($"{WinName(p, "WIN")} +{Money.Text(p.LastNet)}", p.LastSpecials.Count > 0 ? Pal.Purple : Pal.Green); break;
+                case RoundResult.Push: seat.SetBadge(p.LastNet > 0 ? $"PUSH +{Money.Text(p.LastNet)}" : "PUSH", Pal.Blue); break;
+                case RoundResult.Lose: seat.SetBadge($"LOSE -{Money.Text(-p.LastNet)}", Pal.Red); break;
+                case RoundResult.Bust: seat.SetBadge($"BUST -{Money.Text(-p.LastNet)}", Pal.Red); break;
                 default: seat.SetBadge("", Pal.Green); break;
             }
         }
@@ -893,17 +901,21 @@ namespace Blackjack_course
             bool isSoloPlayerTurn = isSoloMode && state == GameState.PlayerTurns;
             bool isBetting = state == GameState.Betting;
 
-            bool canAffordBet = !isSoloMode || (table.SoloBet > 0 && table.Players[0].Chips > 0);
+            bool canAffordBet = !isSoloMode || table.CanPlaceBet;
             dealBtn.Enabled = (isBetting && canAffordBet) || state == GameState.Dealing ||
                               (!isSoloMode && state == GameState.Done);
-            dealerHitBtn.Enabled = isDealerTurn || isSoloPlayerTurn;
+            dealerHitBtn.Enabled = isDealerTurn || (isSoloPlayerTurn && table.CanHit);
             standBtn.Enabled = isDealerTurn || isSoloPlayerTurn;
 
-            int chips = table.Players.Count > 0 ? table.Players[0].Chips : 0;
+            // the chips in the tray get bigger with your bank. The bank doesn't change while you bet
+            if (isBetting)
+                foreach (ChipButton chip in chipButtons) chip.Unit = PixelAssets.ChipUnit(table.Players[0].Chips);
             foreach (ChipButton chip in chipButtons)
-                chip.Enabled = isSoloMode && isBetting && table.SoloBet + chip.ChipValue <= chips;
+                chip.Enabled = isSoloMode && isBetting && table.SoloBet + chip.Worth <= table.MaxBet;
+            bool limited = table.Rules.MinBetShare > 0f || table.Rules.MaxBetShare < 1f;
+            chipTrayLabel.Text = limited && isBetting ? $"BET {Money.Text(table.MinBet)} TO {Money.Text(table.MaxBet)}" : "PLACE YOUR BET";
             clearBetBtn.Enabled = isSoloMode && isBetting && (table.SoloBet > 0 || table.BetChip != null);
-            placeBetBtn.Enabled = isSoloMode && isBetting && canAffordBet && table.SoloBet <= chips;
+            placeBetBtn.Enabled = isSoloMode && isBetting && canAffordBet;
         }
 
         // hides all cards and badges between rounds

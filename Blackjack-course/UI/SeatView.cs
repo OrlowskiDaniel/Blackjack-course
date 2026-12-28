@@ -24,8 +24,8 @@ namespace Blackjack_course
         private string valueText = "";
         private bool showChips = true;
         private bool active;
-        private int bet;
-        private int bank;
+        private long bet;
+        private long bank;
         private Image betChip; // special chip on top of the bet, null for none
         private string badgeText = "";
         private Color badgeColor = Pal.Green;
@@ -35,9 +35,9 @@ namespace Blackjack_course
         private const int EffectMs = 1500;
         private const int CountMs = 700;
         private DateTime effectStart = DateTime.MinValue;
-        private int effectNet;
-        private int effectStake;     // the bet that was on the table when the round ended
-        private int bankFrom, bankTo;
+        private long effectNet;
+        private long effectStake;     // the bet that was on the table when the round ended
+        private long bankFrom, bankTo;
         private readonly List<Particle> particles = new List<Particle>();
         private static readonly Random rng = new Random();
 
@@ -106,7 +106,7 @@ namespace Blackjack_course
             Invalidate();
         }
 
-        public void SetMoney(int currentBet, int chipsInBank, Image topChip = null)
+        public void SetMoney(long currentBet, long chipsInBank, Image topChip = null)
         {
             betChip = topChip;
             bet = currentBet;
@@ -115,7 +115,7 @@ namespace Blackjack_course
         }
 
         // call once when the round is paid out, before SetMoney shows the new bank
-        public void PlayMoneyEffect(int net, int newBank)
+        public void PlayMoneyEffect(long net, long newBank)
         {
             if (!showChips || DesignMode) return;
             effectStart = DateTime.Now;
@@ -337,22 +337,22 @@ namespace Blackjack_course
             var betRow = new Rectangle(area.X - 4, area.Bottom - 54, area.Width - 6, 26);
             var bankRow = new Rectangle(area.X - 4, area.Bottom - 26, area.Width - 6, 26);
             PixelAssets.DrawText(g, "BET", caption, Pal.Muted, betRow, StringAlignment.Near);
-            PixelAssets.DrawText(g, "$" + bet, amount, Pal.Gold, betRow, StringAlignment.Far);
+            PixelAssets.DrawText(g, Money.Text(bet), amount, Pal.Gold, betRow, StringAlignment.Far);
             PixelAssets.DrawText(g, "BANK", caption, Pal.Muted, bankRow, StringAlignment.Near);
 
             // bank counts up to the new amount and flashes while it changes
-            int shownBank = bank;
+            long shownBank = bank;
             Color bankColor = Pal.Cream;
             if (EffectRunning)
             {
                 double t = Math.Min(1.0, EffectElapsed / CountMs);
                 double ease = 1 - Math.Pow(1 - t, 3);
-                shownBank = (int)Math.Round(bankFrom + (bankTo - bankFrom) * ease);
+                shownBank = (long)Math.Round(bankFrom + (bankTo - bankFrom) * ease);
                 if (EffectElapsed < CountMs + 300)
                     bankColor = effectNet > 0 ? PixelAssets.Lighten(Pal.Green, 0.35f)
                               : effectNet < 0 ? PixelAssets.Lighten(Pal.Red, 0.3f) : Pal.Cream;
             }
-            PixelAssets.DrawText(g, "$" + shownBank, amount, bankColor, bankRow, StringAlignment.Far);
+            PixelAssets.DrawText(g, Money.Text(shownBank), amount, bankColor, bankRow, StringAlignment.Far);
         }
 
         private void DrawMoneyEffect(Graphics g, Rectangle area)
@@ -373,7 +373,7 @@ namespace Blackjack_course
             }
 
             // floating +$ / -$ text that pops in, rises and fades out
-            string text = effectNet > 0 ? "+$" + effectNet : effectNet < 0 ? "-$" + (-effectNet) : "+$0";
+            string text = effectNet > 0 ? "+" + Money.Text(effectNet) : effectNet < 0 ? Money.Text(effectNet) : "+$0";
             Color color = effectNet > 0 ? PixelAssets.Lighten(Pal.Green, 0.25f)
                         : effectNet < 0 ? Pal.Red : Pal.Blue;
             double rise = Math.Min(1.0, ms / EffectMs);

@@ -94,9 +94,9 @@ namespace Blackjack_course
 
         public void Show(RunState run, Table table)
         {
-            bool betting = table.State == GameState.Betting;
+            bool betting = !table.Rules.NoExtras && table.State == GameState.Betting;
             betChip = table.BetChip;
-            idleHint = run.ChipRack.Count == 0 ? "BUY SPECIAL CHIPS IN THE SHOP" : betting ? "LAY ONE ON YOUR BET" : "USE WHILE YOU BET";
+            idleHint = table.Rules.NoExtras ? "LOCKED IN THIS LEVEL" : run.ChipRack.Count == 0 ? "BUY SPECIAL CHIPS IN THE SHOP" : betting ? "LAY ONE ON YOUR BET" : "USE WHILE YOU BET";
             for (int i = 0; i < slots.Length; i++)
             {
                 ChipStack stack = i < run.ChipRack.Count ? run.ChipRack[i] : null;

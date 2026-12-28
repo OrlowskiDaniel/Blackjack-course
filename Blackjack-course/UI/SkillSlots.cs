@@ -61,6 +61,11 @@ namespace Blackjack_course
     public class SkillSlotsPanel : PixelPanel
     {
         private static readonly string[] keys = { "Q", "W", "E" };
+        private readonly PixelLabel hint = new PixelLabel
+        {
+            FontPixelSize = 12f, ForeColor = Pal.Muted, Bounds = new Rectangle(90, 10, 100, 24),
+            TextAlign = ContentAlignment.MiddleRight
+        };
         private readonly SkillSlotView[] slots = new SkillSlotView[RunState.MaxSkills];
 
         // the index of the clicked slot
@@ -74,11 +79,7 @@ namespace Blackjack_course
             {
                 Text = "SKILLS", FontPixelSize = 14f, ForeColor = Pal.Purple, Bounds = new Rectangle(14, 10, 80, 24)
             });
-            Controls.Add(new PixelLabel
-            {
-                Text = "EVERY ROUND", FontPixelSize = 12f, ForeColor = Pal.Muted, Bounds = new Rectangle(90, 10, 100, 24),
-                TextAlign = ContentAlignment.MiddleRight
-            });
+            Controls.Add(hint);
 
             const int gap = 6;
             int h = (Height - 36 - 12 - gap * (slots.Length - 1)) / slots.Length;
@@ -93,6 +94,7 @@ namespace Blackjack_course
 
         public void Show(RunState run, Table table)
         {
+            hint.Text = table.Rules.NoExtras ? "LOCKED" : "EVERY ROUND";
             for (int i = 0; i < slots.Length; i++)
             {
                 SkillSlot slot = i < run.Skills.Count ? run.Skills[i] : null;

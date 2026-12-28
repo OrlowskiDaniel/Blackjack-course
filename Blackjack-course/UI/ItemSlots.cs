@@ -103,8 +103,8 @@ namespace Blackjack_course
 
         public void Show(RunState run, Table table)
         {
-            bool yourTurn = table.State == GameState.PlayerTurns;
-            hint.Text = run.Items.Count == 0 ? "BUY ITEMS IN THE SHOP" : yourTurn ? "CHANGES YOUR LAST CARD" : "USE ON YOUR TURN";
+            bool locked = table.Rules.NoExtras, yourTurn = !locked && table.State == GameState.PlayerTurns;
+            hint.Text = locked ? "LOCKED IN THIS LEVEL" : run.Items.Count == 0 ? "BUY ITEMS IN THE SHOP" : yourTurn ? "CHANGES YOUR LAST CARD" : "USE ON YOUR TURN";
             for (int i = 0; i < slots.Length; i++)
             {
                 ItemSlot slot = i < run.Items.Count ? run.Items[i] : null;

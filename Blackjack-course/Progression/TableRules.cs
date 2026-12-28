@@ -19,6 +19,22 @@ namespace Blackjack_course
         // the dealer's first card is face down too, so you bet without a dealer card to read
         public bool HideDealerUpCard { get; set; }
 
+        // smallest and biggest bet, as a part of your chips (0.25 = a quarter)
+        public float MinBetShare { get; set; }
+        public float MaxBetShare { get; set; } = 1f;
+
+        // how many cards you can take in one hand
+        public int MaxHits { get; set; } = int.MaxValue;
+
+        // a loss costs this part of the bet on top
+        public float ExtraLoss { get; set; }
+
+        // blackjack, 21, flush... pay like a normal win
+        public bool NoSpecialHands { get; set; }
+
+        // items, active skills and special chips can't be used
+        public bool NoExtras { get; set; }
+
         public static TableRules Default => new TableRules();
     }
 }

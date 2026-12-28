@@ -45,13 +45,18 @@ namespace Blackjack_course
         private int DefaultBet = 50;
 
         // bet the user builds with the chip buttons in solo mode
-        public int SoloBet { get; private set; } = 50;
+        public long SoloBet { get; private set; } = 50;
 
-        public void SetSoloBet(int amount)
+        // the bets the rules allow with the chips the player has now
+        public long MinBet => Math.Max(1, (long)Math.Ceiling((double)players[0].Chips * Rules.MinBetShare));
+        public long MaxBet => Rules.MaxBetShare >= 1f ? players[0].Chips
+            : Math.Min(players[0].Chips, Math.Max(1, (long)((double)players[0].Chips * Rules.MaxBetShare)));
+        public bool CanPlaceBet => SoloBet >= MinBet && SoloBet <= MaxBet;
+
+        public void SetSoloBet(long amount)
         {
             if (State != GameState.Betting) return;
-            int max = players.Count > 0 ? players[0].Chips : 0;
-            SoloBet = Math.Max(0, Math.Min(amount, max));
+            SoloBet = Math.Max(0, Math.Min(amount, MaxBet));
         }
 
         // run mode: the special chip on top of the bet of this hand, null = none
@@ -60,12 +65,12 @@ namespace Blackjack_course
         // lays the chip on the bet, or takes it off again when it already lies there
         public void ToggleBetChip(SpecialChip chip)
         {
-            if (!IsSoloMode || State != GameState.Betting) return;
+            if (!IsSoloMode || Rules.NoExtras || State != GameState.Betting) return;
             BetChip = BetChip == chip ? null : chip;
         }
 
         public Table(int shoeSize, int amountOfPlayers, bool isSoloMode = false,
-            TableRules rules = null, int startingChips = 500, SpecialHandStats specials = null, Deck deck = null)
+            TableRules rules = null, long startingChips = 500, SpecialHandStats specials = null, Deck deck = null)
         {
             IsSoloMode = isSoloMode;
             Rules = rules ?? TableRules.Default;
@@ -124,7 +129,7 @@ namespace Blackjack_course
                 // first cards are already on the table, only take the bet
                 players[0].PlaceBet(SoloBet);
                 State = GameState.Dealing;
-                return $"You bet ${players[0].CurrentBet}{(BetChip != null ? $" with a {BetChip.Name} chip" : "")}.";
+                return $"You bet {Money.Text(players[0].CurrentBet)}{(BetChip != null ? $" with a {BetChip.Name} chip" : "")}.";
             }
 
             foreach (Player p in players)
@@ -186,11 +191,15 @@ namespace Blackjack_course
             return "players done, dealer turn choose hit or stand";
         }
 
+        // a special rule can limit how many cards you take
+        public bool CanHit => players[0].Hands[0].Cards.Count - 2 < Rules.MaxHits;
+
         private string PlaySoloTurn(string input)
         {
             Hand hand = players[0].Hands[0];
             if (input == "hit")
             {
+                if (!CanHit) return "You can't take more cards in this level.";
                 Card card = dealer.Deal(shoe);
                 hand.Hit(card);
                 if (hand.IsBust) return BustSolo();
@@ -219,7 +228,7 @@ namespace Blackjack_course
 
         // only during your own turn, and never when it would bust you
         public bool CanUseItem(Item item) =>
-            IsSoloMode && State == GameState.PlayerTurns && CanChangeLastCard(item.CardBonus);
+            IsSoloMode && !Rules.NoExtras && State == GameState.PlayerTurns && CanChangeLastCard(item.CardBonus);
 
         // returns the text for the log
         public string UseItem(Item item)
@@ -328,19 +337,20 @@ namespace Blackjack_course
                 List<Card> effectCards = h.Cards.Where(c => c.ActiveEffect != null).ToList();
                 // part of the bet that comes back on a loss (shield cards, insurance chip), 0 without one
                 float refund = effectCards.Select(c => c.ActiveEffect.LossRefund).Concat(new[] { BetChip?.LossRefund ?? 0f }).Max();
-                float lossMultiplier = refund - (BetChip?.ExtraLoss ?? 0f);
+                float extraLoss = Rules.ExtraLoss + (BetChip?.ExtraLoss ?? 0f);
+                float lossMultiplier = refund - extraLoss;
                 bool tie = playerTotal == dealerTotal;
 
                 if (h.IsBust)
                 {
                     p.ResolveBet(lossMultiplier);   // player bust = automatic loss
                     p.LastResult = RoundResult.Bust;
-                    log += $"Player bust ({playerTotal}), loses. Chips: {p.Chips}\n";
+                    log += $"Player bust ({playerTotal}), loses. Chips: {Money.Text(p.Chips)}\n";
                 }
                 else if (dealerBust || playerTotal > dealerTotal || (tie && BetChip != null && BetChip.TiesWin))
                 {
                     // win: stake back + profit, profit scaled by the stage multiplier, skills, special hands, special cards and the special chip
-                    if (Specials != null) p.LastSpecials = Specials.ForWin(h);
+                    if (Specials != null && !Rules.NoSpecialHands) p.LastSpecials = Specials.ForWin(h);
                     float cardMultiplier = effectCards.Aggregate(1f, (total, c) => total * c.ActiveEffect.WinMultiplier);
                     float chipMultiplier = BetChip?.WinMultiplier ?? 1f;
                     p.ResolveBet(1f + WinMultiplier * SpecialHandStats.Combine(p.LastSpecials) * cardMultiplier * chipMultiplier);
@@ -351,34 +361,34 @@ namespace Blackjack_course
                     if (cardMultiplier != 1f) log += $"Special cards: win x{cardMultiplier:0.##}.\n";
                     if (chipMultiplier != 1f) log += $"{BetChip.Name} chip: win x{chipMultiplier:0.##}.\n";
                     if (p.LastCoins > 0) log += $"Shop: +{p.LastCoins} coin{(p.LastCoins == 1 ? "" : "s")}.\n";
-                    log += $"Player wins ({playerTotal} vs {dealerTotal}). Chips: {p.Chips}\n";
+                    log += $"Player wins ({playerTotal} vs {dealerTotal}). Chips: {Money.Text(p.Chips)}\n";
                 }
                 else if (tie && Rules.PushLoses)
                 {
                     p.ResolveBet(lossMultiplier);   // special rule: a tie goes to the house
                     p.LastResult = RoundResult.Lose;
-                    log += $"Tie ({playerTotal}) counts as a loss. Chips: {p.Chips}\n";
+                    log += $"Tie ({playerTotal}) counts as a loss. Chips: {Money.Text(p.Chips)}\n";
                 }
                 else if (tie)
                 {
                     // push: get exact bet back, no profit (unless the push multiplier is buffed)
-                    if (Specials != null) p.LastSpecials.Add(Specials[SpecialHand.Push]);
+                    if (Specials != null && !Rules.NoSpecialHands) p.LastSpecials.Add(Specials[SpecialHand.Push]);
                     p.ResolveBet(SpecialHandStats.Combine(p.LastSpecials));
                     p.LastResult = RoundResult.Push;
-                    log += $"Push ({playerTotal}). Chips: {p.Chips}\n";
+                    log += $"Push ({playerTotal}). Chips: {Money.Text(p.Chips)}\n";
                 }
                 else
                 {
                     p.ResolveBet(lossMultiplier);   // dealer wins: player loses their bet
                     p.LastResult = RoundResult.Lose;
-                    log += $"Player loses ({playerTotal} vs {dealerTotal}). Chips: {p.Chips}\n";
+                    log += $"Player loses ({playerTotal} vs {dealerTotal}). Chips: {Money.Text(p.Chips)}\n";
                 }
 
                 bool lost = p.LastResult == RoundResult.Bust || p.LastResult == RoundResult.Lose;
-                if (lost && BetChip != null && BetChip.ExtraLoss > 0)
-                    log += $"{BetChip.Name} chip: you lose ${-p.LastNet}.\n";
+                if (lost && extraLoss > 0)
+                    log += $"Extra loss: you lose {Money.Text(-p.LastNet)}.\n";
                 else if (lost && refund > 0)
-                    log += $"Protected bet: you only lose ${-p.LastNet}.\n";
+                    log += $"Protected bet: you only lose {Money.Text(-p.LastNet)}.\n";
             }
 
             State = GameState.Done;

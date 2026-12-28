@@ -15,8 +15,8 @@ namespace Blackjack_course
 
         public int StageIndex { get; private set; }
         public int LevelIndex { get; private set; }
-        public int Chips { get; private set; }
-        public int ChipsAtLevelStart { get; private set; }
+        public long Chips { get; private set; }
+        public long ChipsAtLevelStart { get; private set; }
         public int HandsPlayed { get; private set; }
         public int Coins { get; private set; }
 
@@ -90,16 +90,19 @@ namespace Blackjack_course
 
         public Stage CurrentStage => stages[StageIndex];
         public Level CurrentLevel => CurrentStage.Levels[LevelIndex];
-        public int StageCount => stages.Count;
+        public int StageCount => StageCatalog.BaseStageCount;
+
+        // after the base stages the run can go on: there is always one more stage, much harder than the last
+        public bool IsEndless { get; private set; }
         public IReadOnlyList<Stage> Stages => stages;
 
-        // the level after the current one, null when this is the last
+        // the level after the current one, null when this is the last (never in endless mode)
         public Level NextLevel => stages.SelectMany(s => s.Levels).SkipWhile(l => l != CurrentLevel).Skip(1).FirstOrDefault();
 
         // the level you play now, or the next one when you are already in the shop
         public Level UpcomingLevel => LastReward != null ? NextLevel ?? CurrentLevel : CurrentLevel;
 
-        public int LevelProfit => Chips - ChipsAtLevelStart;
+        public long LevelProfit => Chips - ChipsAtLevelStart;
         public int HandsLeft => CurrentLevel.HandLimit - HandsPlayed;
         public bool IsLastLevel => StageIndex == stages.Count - 1 && LevelIndex == CurrentStage.Levels.Count - 1;
 
@@ -112,7 +115,7 @@ namespace Blackjack_course
 
         // called after every finished hand with the player's chip count
         // and the coins special cards and chips earned in it. A free hand doesn't use up one of the hands
-        public LevelOutcome RecordHand(int chipsNow, int coinsEarned = 0, bool freeHand = false)
+        public LevelOutcome RecordHand(long chipsNow, int coinsEarned = 0, bool freeHand = false)
         {
             Chips = chipsNow;
             Coins += coinsEarned;
@@ -320,6 +323,16 @@ namespace Blackjack_course
             foreach (SkillSlot slot in skills) slot.Recharge(SkillUsesPerRound);
         }
 
+        // the run goes on after the last base stage
+        public void StartEndless()
+        {
+            if (!IsLastLevel) return;
+            IsEndless = true;
+            AddEndlessStage();
+        }
+
+        private void AddEndlessStage() => stages.Add(StageCatalog.BuildEndless(stages[stages.Count - 1]));
+
         // moves to the next level (and the next stage after a special level).
         // returns false when there is nothing left: the run is won.
         public bool AdvanceLevel()
@@ -331,6 +344,7 @@ namespace Blackjack_course
             {
                 LevelIndex = 0;
                 StageIndex++;
+                if (IsEndless) AddEndlessStage(); // so there is always a next level
             }
             StartLevel();
             return true;

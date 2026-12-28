@@ -64,6 +64,7 @@
       <DependentUpon>HowToPlayForm.cs</DependentUpon>
     </Compile>
     <Compile Include="obj\Debug\.NETFramework,Version=v4.7.2.AssemblyAttributes.cs" />
+    <Compile Include="Models\Money.cs" />
     <Compile Include="Models\Player.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -81,6 +82,7 @@
     <Compile Include="Progression\SpecialCards.cs" />
     <Compile Include="Progression\SpecialChips.cs" />
     <Compile Include="Progression\SpecialHands.cs" />
+    <Compile Include="Progression\SpecialRules.cs" />
     <Compile Include="Progression\Stage.cs" />
     <Compile Include="Progression\StageCatalog.cs" />
     <Compile Include="Progression\TableRules.cs" />

@@ -34,23 +34,23 @@ namespace Blackjack_course
         // ... but never more than this many bonus coins per level
         public const int OverwinCap = 5;
 
-        public static LevelReward ForClearedLevel(Level level, int profit)
+        public static LevelReward ForClearedLevel(Level level, long profit)
         {
             var reward = new LevelReward();
             reward.Lines.Add(new RewardLine(level.IsSpecial ? "SPECIAL LEVEL CLEARED" : "LEVEL CLEARED", level.CoinReward));
 
-            int over = profit - level.TargetProfit;
+            long over = profit - level.TargetProfit;
             int bonus = OverwinBonus(level.TargetProfit, over);
             if (bonus > 0)
-                reward.Lines.Add(new RewardLine($"OVERWIN (${over} EXTRA)", bonus));
+                reward.Lines.Add(new RewardLine($"OVERWIN ({Money.Text(over)} EXTRA)", bonus));
             return reward;
         }
 
-        public static int OverwinBonus(int target, int over)
+        public static int OverwinBonus(long target, long over)
         {
             if (over <= 0) return 0;
-            int step = Math.Max(1, (int)(target * OverwinStep));
-            return Math.Min(OverwinCap, over / step);
+            long step = Math.Max(1, (long)(target * OverwinStep));
+            return (int)Math.Min(OverwinCap, over / step);
         }
     }
 }

@@ -33,7 +33,8 @@ namespace Blackjack_course
         public override bool CanOffer(RunState run) => !run.SkillSlotsFull && run.Skills.All(s => s.Skill.Name != Name);
 
         // only during your own turn, skills can add their own rule
-        public virtual bool CanUse(Table table) => table.IsSoloMode && table.State == GameState.PlayerTurns;
+        public virtual bool CanUse(Table table) =>
+            table.IsSoloMode && !table.Rules.NoExtras && table.State == GameState.PlayerTurns;
 
         // does the effect and returns the text for the log
         public abstract string Use(Table table);

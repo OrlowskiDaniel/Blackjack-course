@@ -43,12 +43,12 @@ namespace Blackjack_course
             };
             foreach (SpecialHandStat stat in run.Specials.All)
             {
-                bool loses = stat.Kind == SpecialHand.Push && rules.PushLoses;
+                bool loses = stat.Kind == SpecialHand.Push && rules.PushLoses, off = rules.NoSpecialHands;
                 rows.Add(new Row
                 {
                     Name = stat.Name, Description = stat.Description,
-                    Value = loses ? "LOSES" : $"X{stat.Multiplier:0.##}",
-                    Color = loses ? Pal.Red : stat.Bonus > 0 ? Pal.Green : Pal.Cream
+                    Value = loses ? "LOSES" : off ? "OFF" : $"X{stat.Multiplier:0.##}",
+                    Color = loses || off ? Pal.Red : stat.Bonus > 0 ? Pal.Green : Pal.Cream
                 });
             }
             rows.Add(new Row
@@ -131,7 +131,7 @@ namespace Blackjack_course
             PixelAssets.DrawText(g, level.Name, PixelAssets.Font(16f), level.IsSpecial ? Pal.Red : Pal.Cream, line, StringAlignment.Near);
             PixelAssets.DrawText(g, tag, PixelAssets.Font(12f), color, line, StringAlignment.Far);
             line.Y += 28;
-            PixelAssets.DrawText(g, $"WIN ${level.TargetProfit} IN {level.HandLimit} HANDS", PixelAssets.Font(12f), Pal.Cream, line, StringAlignment.Near);
+            PixelAssets.DrawText(g, $"WIN {Money.Text(level.TargetProfit)} IN {level.HandLimit} HANDS", PixelAssets.Font(12f), Pal.Cream, line, StringAlignment.Near);
             line.Y += 22;
             if (!level.IsSpecial)
                 PixelAssets.DrawText(g, $"PAYS {level.CoinReward} COINS", PixelAssets.Font(12f), Pal.Gold, line, StringAlignment.Near);
@@ -165,7 +165,7 @@ namespace Blackjack_course
         {
             Stage stage = run.Stages.First(s => s.Levels.Contains(run.UpcomingLevel));
             bool inShop = run.LastReward != null; // the current level is already done
-            title.Text = $"STAGE {stage.Number} OF {run.StageCount}";
+            title.Text = stage.Number > run.StageCount ? $"STAGE {stage.Number} - ENDLESS" : $"STAGE {stage.Number} OF {run.StageCount}";
             subtitle.Text = $"WINS PAY X{stage.Multiplier:0.##} IN THIS STAGE";
 
             BuildCards(stage);

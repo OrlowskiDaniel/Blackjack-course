@@ -9,7 +9,7 @@ namespace Blackjack_course
     {
         public string Name { get; set; }
         public LevelKind Kind { get; set; } = LevelKind.Normal;
-        public int TargetProfit { get; set; }
+        public long TargetProfit { get; set; }
         public int HandLimit { get; set; } = 6;
         public TableRules Rules { get; set; } = TableRules.Default;
 

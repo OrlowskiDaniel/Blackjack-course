@@ -200,9 +200,20 @@ namespace Blackjack_course
                 c.B + (int)((255 - c.B) * amount));
         }
 
-        // breaks an amount into chip denominations, biggest first (e.g. 130 -> 100, 25, 5)
-        public static List<int> BreakIntoChips(int amount)
+        // what a $1 chip is worth next to this many chips: 1, and 10 times more for every extra digit
+        // from 10000 on. Keeps the chip tray and the stacks useful with a lot of money
+        public static long ChipUnit(long amount)
         {
+            long unit = 1;
+            while (amount / unit >= 10000) unit *= 10;
+            return unit;
+        }
+
+        // breaks an amount into chip denominations, biggest first (e.g. 130 -> 100, 25, 5).
+        // Big amounts are counted in ChipUnits, so the stack stays small
+        public static List<int> BreakIntoChips(long amount)
+        {
+            amount /= ChipUnit(amount);
             var chips = new List<int>();
             for (int i = ChipValues.Length - 1; i >= 0 && amount > 0; i--)
             {

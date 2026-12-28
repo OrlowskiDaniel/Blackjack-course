@@ -418,6 +418,7 @@ namespace Blackjack_course
     {
         private bool hover;
         private int chipValue = 5;
+        private long unit = 1;
 
         public ChipButton()
         {
@@ -431,6 +432,16 @@ namespace Blackjack_course
             get => chipValue;
             set { chipValue = value; Invalidate(); }
         }
+
+        // rich players get bigger chips: the chip is worth its value times this
+        [Browsable(false), DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public long Unit
+        {
+            get => unit;
+            set { if (unit != value) { unit = value; Invalidate(); } }
+        }
+
+        public long Worth => chipValue * unit;
 
         protected override void PaintPixel(Graphics g)
         {
@@ -460,7 +471,7 @@ namespace Blackjack_course
                 g.FillEllipse(Brushes.DarkRed, x, y, size, size);
             }
 
-            PixelAssets.DrawText(g, "$" + chipValue, PixelAssets.Font(14f), Enabled ? Pal.Gold : Pal.Muted,
+            PixelAssets.DrawText(g, Money.Text(Worth), PixelAssets.Font(14f), Enabled ? Pal.Gold : Pal.Muted,
                 new Rectangle(0, size + 10, Width, Height - size - 10));
         }
 
